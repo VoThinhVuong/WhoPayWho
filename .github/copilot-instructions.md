@@ -1,0 +1,37 @@
+﻿# Copilot Instructions: Who Pay Who
+
+A .NET 10 console app for settling shared expenses after an outing. Users record who paid for each event and who shared it. The app shows balances, suggests who pays whom, and explains each person's amount so results are checkable.
+
+[docs/plan.md](../docs/plan.md) is the source of truth for scope, data model, validation, algorithms, commands and test cases. Follow it. Anything listed there under **Later** (database, API, web client, sign-in, currencies and so on) is out of scope.
+
+## Layout and commands
+
+```
+WhoPayWho.slnx
+  src/WhoPayWho.Core/              models, validation and algorithms, no I/O
+  src/WhoPayWho.Cli/               commands and JSON storage (data.json)
+  tests/WhoPayWho.Core.Tests/      xUnit
+```
+
+- Build: `dotnet build WhoPayWho.slnx`
+- Test: `dotnet test WhoPayWho.slnx`
+- Single test: `dotnet test WhoPayWho.slnx --filter "FullyQualifiedName~ShareCalculatorTests.Rounding"`
+- Run: `dotnet run --project src/WhoPayWho.Cli -- <command>`
+
+## Domain rules
+
+- **Settlement:** two modes. `Simplified` (default) uses greedy matching of largest debtor to largest creditor, ties broken by lowest member ID. `Direct` runs the same matching per event, adds up by pair, and nets opposite directions. Both implement `ISettler`.
+- **Splits:** `Equal`, `Exact`, `Percentage` and `Proportional`, over any subset of group members. A participant's share can be covered by another member (`CoveredBy`).
+- **Money correctness:**
+  - Never use floating point for money. Use `decimal` for stored amounts and whole cents (`long`, `Int128` for intermediate products) for calculation.
+  - Split with integer weights and the largest-remainder method. Leftover cents go to the largest remainders, ties to the lowest member ID, so a split always adds back up to the total.
+  - **Invariant:** balances sum to exactly zero, and applying all transfers clears every balance. Tests must assert both, including uneven splits, refunds and rounding edge cases.
+- **Explainability:** for any member, the app lists each event with paid, share and net. When a simplified transfer has no matching direct debt, it adds the payer or recipient note from the plan.
+- Balances, shares and transfers are calculated, never stored.
+
+## Architecture notes
+
+- Core is pure. No file access, console I/O or JSON in Core, so every algorithm is unit-tested without the CLI.
+- Validation lives in Core and runs before an event is saved. The CLI only parses input and prints results.
+- Interactive prompts (`event add`) build an input object and hand it to Core. Keep prompt code thin.
+- Records hold `IReadOnlyList<T>`. Tests compare fields, not whole records, because records compare lists by reference.

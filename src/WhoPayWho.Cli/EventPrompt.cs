@@ -24,13 +24,27 @@ public static class EventPrompt
             ? [new Payment(Book.FindMember(group, payers[0].Name).Id, total)]
             : payers.Select(p => new Payment(Book.FindMember(group, p.Name).Id, p.Value ?? throw new FormatException($"Amount missing for {p.Name}."))).ToList();
 
-        var splitText = Read("Split (equal, exact, percentage, proportional; blank for equal):");
+        var splitText = Read("Split (itemized, equal, exact, percentage, proportional; blank for equal):");
         var split = splitText == "" ? SplitMethod.Equal : ParseName<SplitMethod>(splitText);
 
-        var who = Pairs(Read(split == SplitMethod.Equal
-            ? "Participants (name, ...; blank for everyone):"
-            : "Participants (name=value, ...):"));
-        if (who.Count == 0 && split == SplitMethod.Equal) who = [.. group.Members.Select(m => (m.Name, (decimal?)null))];
+        Itemization? itemization = null;
+        if (split == SplitMethod.Itemized)
+        {
+            var subtotalText = Read("Bill before tax, service or discount (blank if same as total):");
+            var items = Items(Read("Personal items (name=amount label, ...; blank for none):"))
+                .Select(i => new Item(Book.FindMember(group, i.Name).Id, i.Amount, i.Label))
+                .ToList();
+            itemization = new Itemization(subtotalText == "" ? total : Amount(subtotalText), items);
+        }
+
+        var who = Pairs(Read(split switch
+        {
+            SplitMethod.Equal => "Participants (name, ...; blank for everyone):",
+            SplitMethod.Itemized => "Who shares the rest (name, ...; blank for everyone):",
+            _ => "Participants (name=value, ...):",
+        }));
+        if (who.Count == 0 && split is SplitMethod.Equal or SplitMethod.Itemized)
+            who = [.. group.Members.Select(m => (m.Name, (decimal?)null))];
 
         var covered = CoverPairs(Read("Covered (name=coverer, ...; blank for none):"))
             .ToDictionary(c => Book.FindMember(group, c.Name).Id, c => Book.FindMember(group, c.Coverer).Id);
@@ -44,7 +58,7 @@ public static class EventPrompt
         var unknownCovered = covered.Keys.Except(participants.Select(p => p.MemberId)).ToList();
         if (unknownCovered.Count > 0) throw new FormatException("Only participants can be covered.");
 
-        return new Event(0, title, date, total, split, payments, participants);
+        return new Event(0, title, date, total, split, payments, participants, itemization);
     }
 
     public static T ParseName<T>(string text) where T : struct, Enum =>
@@ -59,6 +73,16 @@ public static class EventPrompt
         {
             var kv = part.Split('=', 2, StringSplitOptions.TrimEntries);
             return (kv[0], kv.Length == 2 ? Amount(kv[1]) : (decimal?)null);
+        })];
+
+    // "Binh=20 iced tea" → (Binh, 20, "iced tea")
+    private static List<(string Name, decimal Amount, string Label)> Items(string text) =>
+        [.. Split(text).Select(part =>
+        {
+            var kv = part.Split('=', 2, StringSplitOptions.TrimEntries);
+            if (kv.Length != 2) throw new FormatException($"Expected name=amount label, got '{part}'.");
+            var amountAndLabel = kv[1].Split(' ', 2, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            return (kv[0], Amount(amountAndLabel[0]), amountAndLabel.Length == 2 ? amountAndLabel[1] : "");
         })];
 
     private static List<(string Name, string Coverer)> CoverPairs(string text) =>

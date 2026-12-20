@@ -88,7 +88,11 @@ static void ShowExplanation(Group g, string memberName)
     Console.WriteLine($"{x.Member.Name} ({g.Mode})");
     Console.WriteLine($"{"Event",-25} {"Paid",10} {"Share",10} {"Net",10}");
     foreach (var l in x.Events)
+    {
         Console.WriteLine($"{$"{l.EventId} {l.Title}",-25} {l.Paid,10:0.00} {l.Share,10:0.00} {Signed(l.Net),10}");
+        foreach (var i in l.Items)
+            Console.WriteLine($"    {(i.Label == "" ? "item" : i.Label)} {i.Amount:0.00}");
+    }
     Console.WriteLine($"{"Balance",-25} {"",10} {"",10} {Signed(x.Balance),10}");
     Console.WriteLine();
     if (x.Transfers.Count == 0) Console.WriteLine("No payments needed.");

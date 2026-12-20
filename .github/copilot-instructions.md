@@ -31,7 +31,7 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 ## Domain rules
 
 - **Settlement:** two modes. `Simplified` (default) uses greedy matching of largest debtor to largest creditor, ties broken by lowest member ID. `Direct` runs the same matching per event, adds up by pair, and nets opposite directions. Both implement `ISettler`.
-- **Splits:** `Equal`, `Exact`, `Percentage` and `Proportional`, over any subset of group members. A participant's share can be covered by another member (`CoveredBy`).
+- **Splits:** `Itemized` (personal items plus an equal part of the rest, the usual way to enter a restaurant bill), `Equal`, `Exact`, `Percentage` and `Proportional`, over any subset of group members. A participant's share can be covered by another member (`CoveredBy`).
 - **Money correctness:**
   - Never use floating point for money. Use `decimal` for stored amounts and whole cents (`long`, `Int128` for intermediate products) for calculation.
   - Split with integer weights and the largest-remainder method. Leftover cents go to the largest remainders, ties to the lowest member ID, so a split always adds back up to the total.

@@ -22,15 +22,21 @@ WhoPayWho.slnx
 ## Data model
 
 ```
-public enum SplitMethod { Equal, Exact, Percentage, Proportional }
+public enum SplitMethod { Equal, Exact, Percentage, Proportional, Itemized }
 public enum SettlementMode { Simplified, Direct }
 
 public record Member(int Id, string Name);
 
 public record Payment(int MemberId, decimal Amount);
 
-// Value: unused (Equal), amount (Exact), percent (Percentage), pre-charge subtotal (Proportional)
+// Value: unused (Equal, Itemized), amount (Exact), percent (Percentage), pre-charge subtotal (Proportional)
 public record Participant(int MemberId, decimal Value = 0, int? CoveredBy = null);
+
+// Something one member ordered for themselves, at its menu price.
+public record Item(int MemberId, decimal Amount, string Label = "");
+
+// Subtotal: the bill before tax, service or discount. The rest after items is shared.
+public record Itemization(decimal Subtotal, IReadOnlyList<Item> Items);
 
 public record Event(
     int Id,
@@ -39,7 +45,8 @@ public record Event(
     decimal Total,
     SplitMethod Split,
     IReadOnlyList<Payment> Payments,
-    IReadOnlyList<Participant> Participants);
+    IReadOnlyList<Participant> Participants,
+    Itemization? Itemization = null);   // set only for Itemized
 
 public record Group(
     int Id,
@@ -78,11 +85,19 @@ All validation lives in Core and runs before an event is saved.
 
 **Participants**
 
-- At least one participant, no duplicates, and every ID is a group member.
-- `Equal` values are 0.
+- At least one participant, no duplicates, and every ID is a group member. `Itemized` is the exception: participants share the rest, so none are needed when items cover the whole subtotal.
+- `Equal` and `Itemized` values are 0.
 - `Exact` values add up to `Total`.
 - `Percentage` values are zero or more and add up to 100.
 - `Proportional` values are zero or more, with a sum above zero.
+
+**Itemized**
+
+- `Itemization` is set when the split is `Itemized` and only then.
+- `Total` and `Subtotal` are above zero, with at most 2 decimal places. A refund can't be itemized.
+- Every item's owner is a group member. Every item amount is above zero, with at most 2 decimal places. One member can have several items.
+- Items add up to no more than `Subtotal`.
+- If items leave part of the subtotal unclaimed, at least one participant shares it.
 
 **Covering**
 
@@ -102,6 +117,20 @@ All validation lives in Core and runs before an event is saved.
 6. If `CoveredBy` is set, move that share to the covering member. Validation rules out chains, so one pass is enough.
 
 `Proportional` handles tax, service charge and discounts: enter the final total and each person's pre-charge subtotal.
+
+`Itemized` builds those subtotals for you. With `n` sharers, `shared = Subtotal − sum of items`, and each member's weight in cents is:
+
+```
+weight = (their items) × n + (shared, if they are a sharer)
+```
+
+That is each member's pre-charge subtotal × n, which keeps it a whole number of cents. Item owners who don't share the rest still get a share. Then steps 4 to 6 apply as usual. So:
+
+- Each person pays exactly their own items and an equal part of the shared rest.
+- Tax, service and discounts fall on each person in proportion to what they ordered. Subtracting personal items from the final total instead would make sharers pay the charges on someone else's drink.
+- Explanations list a member's items under each event, so everyone can see what they were charged for.
+
+`Itemized` is the usual way to enter a restaurant bill. `Exact` is for when the amounts are already known.
 
 A participant with weight 0 never receives a leftover cent. There are always more non-zero remainders than leftover cents.
 
@@ -131,7 +160,7 @@ With several payers, who owes which payer comes from the greedy tie order. This 
 
 ### 5. Explanation (`Explainer`)
 
-For a member, list each event with paid, share and net.
+For a member, list each event with paid, share and net. For `Itemized` events, also list the member's own items.
 
 For each simplified transfer that involves the member, check whether the direct debts contain a payment from the same payer to the same recipient. If they don't, add a note:
 
@@ -188,6 +217,16 @@ Treat | Same, with A covering B | shares A 83.93, B 0, C 23.98
 
 Refund | −30 split equally, received by A | A −20, B +10, C +10
 
+Personal items | 90, no charges. A drink 10, B drink 20, rest shared by A, B, C | shares A 30, B 40, C 20
+
+Personal items with service | Total 99, subtotal 90, same items and sharers | shares A 33, B 44, C 22
+
+Item owner not sharing | Total 35, subtotal 35. D item 5, rest shared by A, B, C | shares A 10, B 10, C 10, D 5
+
+Items cover everything | Total 33, subtotal 30. A item 10, B item 20, no sharers | shares A 11, B 22
+
+Itemized rounding | Total 10.01, no items, shared by A, B, C | shares 3.34, 3.34, 3.33
+
 Two events, simplified | Lunch: A pays 60 for A, B, C. Taxi: D pays 30 for C, D, E | C→A 30, B→D 20, E→A 10
 
 Two events, direct | Same | B→A 20, C→A 20, C→D 10, E→D 10
@@ -207,5 +246,10 @@ Validation rejects each of these:
 - Participant covering themselves
 - Covering chain
 - Duplicate member name in a group, or duplicate group name
+- `Itemized` without an `Itemization`, or an `Itemization` on another split
+- Items that add up to more than the subtotal
+- Item owner who isn't a group member, or an item of zero or less
+- Shared rest left over with no one sharing it
+- Itemized refund
 
 Also test that balances sum to zero and that applying all transfers clears every balance.

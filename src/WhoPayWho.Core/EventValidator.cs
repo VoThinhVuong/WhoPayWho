@@ -6,6 +6,7 @@ public static class EventValidator
     {
         var errors = new List<string>();
         var memberIds = members.Select(m => m.Id).ToHashSet();
+        string Name(int id) => members.FirstOrDefault(m => m.Id == id)?.Name ?? $"member {id}";
         var sign = Math.Sign(e.Total);
 
         if (string.IsNullOrWhiteSpace(e.Title)) errors.Add("Title is required.");
@@ -15,9 +16,9 @@ public static class EventValidator
         if (e.Payments.Count == 0) errors.Add("At least one payer is required.");
         foreach (var p in e.Payments)
         {
-            if (!memberIds.Contains(p.MemberId)) errors.Add($"Payer {p.MemberId} is not a group member.");
-            if (!HasTwoDecimals(p.Amount)) errors.Add($"Payment by {p.MemberId} has more than 2 decimal places.");
-            if (Math.Sign(p.Amount) != sign) errors.Add($"Payment by {p.MemberId} must have the same sign as the total.");
+            if (!memberIds.Contains(p.MemberId)) errors.Add($"Payer {Name(p.MemberId)} is not a group member.");
+            if (!HasTwoDecimals(p.Amount)) errors.Add($"Payment by {Name(p.MemberId)} has more than 2 decimal places.");
+            if (Math.Sign(p.Amount) != sign) errors.Add($"Payment by {Name(p.MemberId)} must have the same sign as the total.");
         }
         if (HasDuplicates(e.Payments.Select(p => p.MemberId))) errors.Add("A payer is listed more than once.");
         if (e.Payments.Sum(p => p.Amount) != e.Total) errors.Add("Payments do not add up to the total.");
@@ -25,8 +26,8 @@ public static class EventValidator
         if (e.Participants.Count == 0) errors.Add("At least one participant is required.");
         foreach (var p in e.Participants)
         {
-            if (!memberIds.Contains(p.MemberId)) errors.Add($"Participant {p.MemberId} is not a group member.");
-            if (!HasTwoDecimals(p.Value)) errors.Add($"Value for {p.MemberId} has more than 2 decimal places.");
+            if (!memberIds.Contains(p.MemberId)) errors.Add($"Participant {Name(p.MemberId)} is not a group member.");
+            if (!HasTwoDecimals(p.Value)) errors.Add($"Value for {Name(p.MemberId)} has more than 2 decimal places.");
         }
         if (HasDuplicates(e.Participants.Select(p => p.MemberId))) errors.Add("A participant is listed more than once.");
 
@@ -54,9 +55,9 @@ public static class EventValidator
         foreach (var p in e.Participants.Where(p => p.CoveredBy is not null))
         {
             var by = p.CoveredBy!.Value;
-            if (!memberIds.Contains(by)) errors.Add($"Covering member {by} is not a group member.");
-            if (by == p.MemberId) errors.Add($"Participant {p.MemberId} cannot cover themselves.");
-            else if (covered.Contains(by)) errors.Add($"Member {by} covers someone but is covered too.");
+            if (!memberIds.Contains(by)) errors.Add($"Covering member {Name(by)} is not a group member.");
+            if (by == p.MemberId) errors.Add($"Participant {Name(p.MemberId)} cannot cover themselves.");
+            else if (covered.Contains(by)) errors.Add($"Member {Name(by)} covers someone but is covered too.");
         }
 
         return errors;

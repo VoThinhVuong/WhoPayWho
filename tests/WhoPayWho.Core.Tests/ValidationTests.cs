@@ -43,6 +43,10 @@ public class ValidationTests
     }
 
     [Fact]
+    public void Errors_name_members_not_ids() =>
+        Assert.Contains("Participant A cannot cover themselves.", Validate(Ev(30, [new(A, 30)], [new(A, CoveredBy: A)])));
+
+    [Fact]
     public void Book_rejects_duplicate_group_and_member_names_ignoring_case()
     {
         var book = Book.Empty.CreateGroup("Trip").AddMember("Trip", "Alice");

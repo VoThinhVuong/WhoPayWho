@@ -18,6 +18,16 @@ WhoPayWho.slnx
 - Single test: `dotnet test WhoPayWho.slnx --filter "FullyQualifiedName~ShareCalculatorTests.Rounding"`
 - Run: `dotnet run --project src/WhoPayWho.Cli -- <command>`
 
+## Git messages
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/).
+
+- Subject: `type(scope): summary`. Imperative mood, lowercase, no trailing period, at most 72 characters.
+- Types: `feat`, `fix`, `test`, `refactor`, `docs`, `build`, `chore`.
+- Scopes, optional: `core`, `cli`, `tests`, `docs`.
+- Body, optional: after a blank line, wrapped at 72 characters. Say why, not what.
+- One logical change per commit. Each commit builds and passes tests.
+
 ## Domain rules
 
 - **Settlement:** two modes. `Simplified` (default) uses greedy matching of largest debtor to largest creditor, ties broken by lowest member ID. `Direct` runs the same matching per event, adds up by pair, and nets opposite directions. Both implement `ISettler`.

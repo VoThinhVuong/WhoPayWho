@@ -10,7 +10,7 @@ public class ExplainerTests
         var group = TwoEvents();
         var transfers = new DirectSettler().Settle(group);
         Assert.Equal([new(B, A, 20), new(C, A, 20), new(C, D, 10), new(E, D, 10)], transfers);
-        SettlerTests.AssertClearsBalances(group, transfers);
+        AssertClearsBalances(group, transfers);
     }
 
     [Fact]

@@ -18,4 +18,16 @@ internal static class Fixture
     public static Group TwoEvents() => GroupOf(
         Ev(60, [new(A, 60)], Equal(A, B, C), id: 1),
         Ev(30, [new(D, 30)], Equal(C, D, E), id: 2));
+
+    public static void AssertClearsBalances(Group group, IReadOnlyList<Transfer> transfers)
+    {
+        var balances = BalanceCalculator.Balances(group).ToDictionary();
+        foreach (var t in transfers)
+        {
+            Assert.True(t.Amount > 0);
+            balances[t.FromId] += t.Amount;
+            balances[t.ToId] -= t.Amount;
+        }
+        Assert.All(balances.Values, b => Assert.Equal(0m, b));
+    }
 }

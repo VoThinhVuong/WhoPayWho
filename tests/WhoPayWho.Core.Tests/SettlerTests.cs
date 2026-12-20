@@ -4,18 +4,6 @@ namespace WhoPayWho.Core.Tests;
 
 public class SettlerTests
 {
-    public static void AssertClearsBalances(Group group, IReadOnlyList<Transfer> transfers)
-    {
-        var balances = BalanceCalculator.Balances(group).ToDictionary();
-        foreach (var t in transfers)
-        {
-            Assert.True(t.Amount > 0);
-            balances[t.FromId] += t.Amount;
-            balances[t.ToId] -= t.Amount;
-        }
-        Assert.All(balances.Values, b => Assert.Equal(0m, b));
-    }
-
     [Fact]
     public void Greedy_two_events()
     {

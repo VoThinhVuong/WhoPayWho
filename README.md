@@ -21,10 +21,13 @@ The full design, including validation rules and algorithms, is in [docs/plan.md]
 
 | Method | What each participant's value means | Example input |
 | --- | --- | --- |
+| `itemized` | No value. You list what each person ordered for themselves, and the participants share the rest equally. The usual choice for a restaurant bill. | Items `An=10 mojito, Binh=15 beer`, shared by `An, Binh, Chi` |
 | `equal` | No value. The total is split evenly. | `An, Binh, Chi` |
-| `exact` | The amount they owe. Values add up to the total. | `An=10, Binh=15.50, Chi=24.50` |
+| `exact` | The amount they owe. Values add up to the total. Use it when the amounts are already known, for example separate receipts. | `An=10, Binh=15.50, Chi=24.50` |
 | `percentage` | Their percentage. Values add up to 100. | `An=33.33, Binh=33.33, Chi=33.34` |
 | `proportional` | Their subtotal before tax, service or discount. The final total is split in proportion. | `An=35, Binh=35, Chi=20` |
+
+With `itemized`, each person's share is their own items plus an equal part of the shared rest, scaled to the final total. Tax, service and discounts therefore fall on each person in proportion to what they ordered, so nobody pays the service charge on someone else's drink.
 
 Amounts have at most 2 decimal places. When a split doesn't divide evenly, the leftover cents go to the people with the largest rounding remainders, and ties go to whoever was added to the group first. A split always adds back up to the total exactly.
 
@@ -87,8 +90,10 @@ Names are case-insensitive. A command that changes data prints `Saved.`. Errors 
 | Date | `yyyy-MM-dd`, or leave blank for today. |
 | Total | The amount, for example `107.91`. Use a negative number for a refund. |
 | Paid by | A single name if one person paid the whole total, otherwise `name=amount, ...`. |
-| Split | `equal`, `exact`, `percentage` or `proportional`. Leave blank for equal. |
-| Participants | For `equal`, a list of names, or leave blank for everyone. For other methods, `name=value, ...`. |
+| Split | `itemized`, `equal`, `exact`, `percentage` or `proportional`. Leave blank for equal. |
+| Bill before charges | Only for `itemized`. The bill before tax, service or discount, or leave blank if it equals the total. |
+| Personal items | Only for `itemized`. `name=amount label, ...`, for example `Binh=15 beer, Binh=5 fries`. The label is optional, and one person can have several items. Leave blank for none. |
+| Participants | For `equal`, a list of names, or leave blank for everyone. For `itemized`, the people who share the rest, or leave blank for everyone. For other methods, `name=value, ...`. |
 | Covered | `name=coverer, ...`, for example `Binh=An` if An pays Binh's share. Leave blank for none. |
 
 The event is checked once all the prompts are answered. If anything is wrong, nothing is saved and every problem is listed.
@@ -180,7 +185,40 @@ Em pays Dung 10.00
 
 `wpw explain Trip An` now shows Binh and Chi paying An, with no notes. Switch back with `wpw mode Trip simplified`.
 
-### 2. Tax and service charge, with a treat
+### 2. Personal orders with a service charge
+
+An pays a bill of 99.00. The bill before the service charge was 90.00. An had a 10 mojito, Binh a 15 beer and 5 fries, and the rest (60 of shared food) is split by everyone.
+
+```
+wpw group create Bar
+wpw member add Bar An
+wpw member add Bar Binh
+wpw member add Bar Chi
+wpw event add Bar
+```
+
+Answers: `Drinks`, blank, `99`, `An`, `itemized`, `90`, `An=10 mojito, Binh=15 beer, Binh=5 fries`, blank, blank.
+
+```
+> wpw balances Bar
+An                  +66.00
+Binh                -44.00
+Chi                 -22.00
+
+> wpw explain Bar Binh
+Binh (Simplified)
+Event                           Paid      Share        Net
+1 Drinks                        0.00      44.00     -44.00
+    beer 15.00
+    fries 5.00
+Balance                                             -44.00
+
+Binh pays An 44.00
+```
+
+Binh's share is 20 of items plus 20 of shared food, plus 10% service on both. Chi pays 22, which is 20 of food plus service on that food only. An's share is 33, so An is owed 99 − 33 = 66.
+
+### 3. Tax and service charge, with a treat
 
 The bill is 107.91 including charges. The subtotals are An 35, Binh 35 and Chi 20, and An treats Binh.
 
@@ -206,7 +244,7 @@ Chi pays An 23.98
 
 An's share is An's own 41.97 plus Binh's 41.96. `wpw explain Dinner Binh` shows a share of 0.00 and "No payments needed."
 
-### 3. Two payers, a refund, exact and percentage splits
+### 4. Two payers, a refund, exact and percentage splits
 
 ```
 wpw group create Hotel
@@ -276,7 +314,7 @@ Binh                 -8.83
 Chi                 -17.84
 ```
 
-### 4. Errors
+### 5. Errors
 
 Each of these should print the message shown, exit with code 1 and save nothing.
 
@@ -289,6 +327,7 @@ Each of these should print the message shown, exit with code 1 and save nothing.
 | `event add`, split `percentage`, `An=50, Binh=40` | `Percentages do not add up to 100.` |
 | `event add`, covered `An=An` | `Participant An cannot cover themselves.` |
 | `event add`, total `30.001` | `Total has more than 2 decimal places.` |
+| `event add`, total `50`, `itemized`, items `An=40, Binh=20` | `Personal items add up to more than the bill before charges.` |
 | `wpw mode Trip 5` | `'5' is not one of: simplified, direct.` |
 | `wpw event remove Trip 99` | `No event 99 in 'Trip'.` |
 | `wpw explain Trip Nobody` | `No member named 'Nobody' in group 'Trip'.` |

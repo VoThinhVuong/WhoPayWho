@@ -16,7 +16,7 @@ WhoPayWho.slnx
 - Build: `dotnet build WhoPayWho.slnx`
 - Test: `dotnet test WhoPayWho.slnx`
 - Single test: `dotnet test WhoPayWho.slnx --filter "FullyQualifiedName~ShareCalculatorTests.Rounding"`
-- Run: `dotnet run --project src/WhoPayWho.Cli -- <command>`
+- Run: `dotnet run --project src/WhoPayWho.Cli -- <command>`. Data is read from and written to `data.json` in the current directory (git-ignored).
 
 ## Git messages
 

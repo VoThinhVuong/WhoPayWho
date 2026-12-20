@@ -48,6 +48,26 @@ public class ShareCalculatorTests
             (A, 0.04m), (B, 0.03m), (C, 0.03m), (D, 0m));
 
     [Fact]
+    public void Personal_items_plus_equal_part_of_the_rest() =>
+        AssertShares(Itemized(90, 90, [new(A, 10, "drink"), new(B, 20, "drink")], A, B, C), (A, 30), (B, 40), (C, 20));
+
+    [Fact]
+    public void Personal_items_carry_their_own_service_charge() =>
+        AssertShares(Itemized(99, 90, [new(A, 10), new(B, 20)], A, B, C), (A, 33), (B, 44), (C, 22));
+
+    [Fact]
+    public void Item_owner_who_does_not_share_pays_only_their_items() =>
+        AssertShares(Itemized(35, 35, [new(D, 5)], A, B, C), (A, 10), (B, 10), (C, 10), (D, 5));
+
+    [Fact]
+    public void Items_can_cover_the_whole_bill() =>
+        AssertShares(Itemized(33, 30, [new(A, 10), new(B, 20)]), (A, 11), (B, 22));
+
+    [Fact]
+    public void Itemized_rounding_uses_largest_remainder() =>
+        AssertShares(Itemized(10.01m, 10.01m, [], A, B, C), (A, 3.34m), (B, 3.34m), (C, 3.33m));
+
+    [Fact]
     public void Large_totals_do_not_overflow() =>
         AssertShares(
             Ev(99_999_999_999.99m, [new(A, 99_999_999_999.99m)], [new(A, 99_999_999_999.99m), new(B, 1)], SplitMethod.Proportional),

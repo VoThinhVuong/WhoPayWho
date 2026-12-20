@@ -50,6 +50,15 @@ public class ExplainerTests
     }
 
     [Fact]
+    public void Explain_lists_member_items_for_itemized_event()
+    {
+        var group = GroupOf(Itemized(99, 90, [new(B, 20, "beer"), new(B, 5, "fries"), new(C, 10, "tea")], A, B, C));
+        var line = Assert.Single(Explainer.Explain(group, B).Events);
+        Assert.Equal([("beer", 20m), ("fries", 5m)], line.Items.Select(i => (i.Label, i.Amount)));
+        Assert.Empty(Assert.Single(Explainer.Explain(group, A).Events).Items);
+    }
+
+    [Fact]
     public void Explain_in_direct_mode_has_no_notes()
     {
         var x = Explainer.Explain(TwoEvents() with { Mode = SettlementMode.Direct }, A);

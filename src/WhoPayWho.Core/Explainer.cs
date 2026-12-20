@@ -1,6 +1,6 @@
 namespace WhoPayWho.Core;
 
-public record EventLine(int EventId, string Title, DateOnly Date, decimal Paid, decimal Share, decimal Net);
+public record EventLine(int EventId, string Title, DateOnly Date, decimal Paid, decimal Share, decimal Net, IReadOnlyList<Item> Items);
 
 public record ExplainedTransfer(Transfer Transfer, string? Note);
 
@@ -30,7 +30,8 @@ public static class Explainer
         {
             var paid = e.Payments.Where(p => p.MemberId == memberId).Sum(p => p.Amount);
             if (!ShareCalculator.Shares(e).TryGetValue(memberId, out var share) && paid == 0) continue;
-            lines.Add(new EventLine(e.Id, e.Title, e.Date, paid, share, paid - share));
+            var items = e.Itemization?.Items.Where(i => i.MemberId == memberId).ToList() ?? [];
+            lines.Add(new EventLine(e.Id, e.Title, e.Date, paid, share, paid - share, items));
         }
 
         var transfers = SettlerFor(group.Mode).Settle(group)

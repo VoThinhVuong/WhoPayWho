@@ -29,6 +29,14 @@ public class ValidationTests
         { "value on equal split", Ev(30, [new(A, 30)], [new(A, 5)]) },
         { "covering themselves", Ev(30, [new(A, 30)], [new(A, CoveredBy: A)]) },
         { "covering chain", Ev(30, [new(A, 30)], [new(A), new(B, CoveredBy: C), new(C, CoveredBy: A)]) },
+        { "itemized without itemization", Ev(30, [new(A, 30)], Equal(A), SplitMethod.Itemized) },
+        { "itemization on other split", Ev(30, [new(A, 30)], Equal(A)) with { Itemization = new(30, []) } },
+        { "items exceed subtotal", Itemized(30, 30, [new(A, 20), new(B, 20)], A) },
+        { "item owner not a member", Itemized(30, 30, [new(9, 10)], A) },
+        { "zero item", Itemized(30, 30, [new(B, 0)], A) },
+        { "shared rest with no sharers", Itemized(30, 30, [new(B, 10)]) },
+        { "itemized refund", Ev(-30, [new(A, -30)], Equal(A), SplitMethod.Itemized) with { Itemization = new(30, []) } },
+        { "value on itemized sharer", Itemized(30, 30, [], A) with { Participants = [new(A, 5)] } },
     };
 
     [Theory]
@@ -40,6 +48,7 @@ public class ValidationTests
     {
         Assert.Empty(Validate(Ev(30, [new(A, 30)], [new(B, CoveredBy: A), new(C)])));
         Assert.Empty(Validate(Ev(-30, [new(A, -30)], Equal(A, B, C))));
+        Assert.Empty(Validate(Itemized(33, 30, [new(A, 10), new(B, 20)])));
     }
 
     [Fact]

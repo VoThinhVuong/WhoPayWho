@@ -22,11 +22,12 @@ public static class ShareCalculator
     {
         var sign = Math.Sign(e.Total);
         var totalCents = (Int128)ToCents(Math.Abs(e.Total));
-        var weights = e.Participants.ToDictionary(p => p.MemberId, p => e.Split switch
+        var weights = e.Split switch
         {
-            SplitMethod.Equal => 1L,
-            _ => ToCents(p.Value),
-        });
+            SplitMethod.Equal => e.Participants.ToDictionary(p => p.MemberId, _ => 1L),
+            SplitMethod.Itemized => ItemizedWeights(e.Itemization!, e.Participants),
+            _ => e.Participants.ToDictionary(p => p.MemberId, p => ToCents(p.Value)),
+        };
         Int128 weightSum = weights.Values.Sum();
 
         var cents = new Dictionary<int, long>();
@@ -43,6 +44,18 @@ public static class ShareCalculator
             cents[id]++;
 
         return cents.ToDictionary(c => c.Key, c => sign * c.Value / 100m);
+    }
+
+    // Each member's pre-charge subtotal (own items plus an equal part of the shared rest), times the sharer count
+    // so the equal part stays whole cents.
+    private static Dictionary<int, long> ItemizedWeights(Itemization it, IReadOnlyList<Participant> sharers)
+    {
+        var n = Math.Max(sharers.Count, 1);
+        var shared = ToCents(it.Subtotal) - it.Items.Sum(i => ToCents(i.Amount));
+        var weights = sharers.ToDictionary(p => p.MemberId, _ => shared);
+        foreach (var item in it.Items)
+            weights[item.MemberId] = weights.GetValueOrDefault(item.MemberId) + ToCents(item.Amount) * n;
+        return weights;
     }
 
     private static long ToCents(decimal value) => (long)(value * 100);

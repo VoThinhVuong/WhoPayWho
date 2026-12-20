@@ -1,0 +1,314 @@
+# Who Pay Who
+
+A .NET 10 console app for settling shared expenses after an outing. You record who paid for each event and who took part. The app works out each person's balance, suggests who pays whom, and explains how it got each person's amount.
+
+The full design, including validation rules and algorithms, is in [docs/plan.md](docs/plan.md).
+
+## Concepts
+
+| Term | Meaning |
+| --- | --- |
+| Group | A trip or outing. Each group has its own members, events and settlement mode. |
+| Member | A person in a group. Names are unique within a group, ignoring case. |
+| Event | One expense. It has a title, a date, a total, one or more payers and one or more participants. |
+| Split | How the total is divided among participants. See [Split methods](#split-methods). |
+| Covering | One member pays another participant's share, for example a treat. The covered person's share becomes 0. |
+| Refund | An event with a negative total, for example money returned to the group. |
+| Balance | Total paid minus total share, across all events. Positive means the member is owed money. Balances always add up to 0. |
+| Settlement | The payments that bring every balance to 0. |
+
+### Split methods
+
+| Method | What each participant's value means | Example input |
+| --- | --- | --- |
+| `equal` | No value. The total is split evenly. | `An, Binh, Chi` |
+| `exact` | The amount they owe. Values add up to the total. | `An=10, Binh=15.50, Chi=24.50` |
+| `percentage` | Their percentage. Values add up to 100. | `An=33.33, Binh=33.33, Chi=33.34` |
+| `proportional` | Their subtotal before tax, service or discount. The final total is split in proportion. | `An=35, Binh=35, Chi=20` |
+
+Amounts have at most 2 decimal places. When a split doesn't divide evenly, the leftover cents go to the people with the largest rounding remainders, and ties go to whoever was added to the group first. A split always adds back up to the total exactly.
+
+### Settlement modes
+
+- **`simplified`** (default) uses as few payments as possible. The member who owes the most pays the member owed the most, and this repeats until everyone is at 0. You may end up paying someone who never paid for you. Your total is the same either way.
+- **`direct`** only has you pay people who actually paid for you. It works out the debts event by event, adds them up per pair of people, and cancels out debts that go both ways. It can need more payments than simplified mode.
+
+## Build
+
+Requires the .NET 10 SDK.
+
+```
+dotnet build WhoPayWho.slnx
+```
+
+Build the whole solution after changing code. `dotnet test` doesn't rebuild the CLI project, so the CLI can keep running old code.
+
+To save typing, give the built executable a short name.
+
+PowerShell:
+
+```powershell
+Set-Alias wpw "$PWD\src\WhoPayWho.Cli\bin\Debug\net10.0\WhoPayWho.Cli.exe"
+```
+
+bash:
+
+```bash
+alias wpw="$PWD/src/WhoPayWho.Cli/bin/Debug/net10.0/WhoPayWho.Cli"
+```
+
+You can also run it without building first: `dotnet run --project src/WhoPayWho.Cli -- <command>`.
+
+## Data
+
+Everything is saved to `data.json` in the **current directory**. Run the CLI from an empty folder to start fresh, and delete `data.json` to reset. The repo ignores `data.json`.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `group create <name>` | Create a group. |
+| `member add <group> <name>` | Add a member to a group. |
+| `event add <group>` | Add an event. Asks for the details one by one. |
+| `event list <group>` | List events with their IDs. |
+| `event remove <group> <eventId>` | Remove an event. To edit an event, remove it and add it again. |
+| `balances <group>` | Show each member's balance. |
+| `settle <group>` | Show the suggested payments for the group's mode. |
+| `explain <group> <member>` | Show the member's events with paid, share and net, then their payments, with a note when needed. |
+| `mode <group> simplified\|direct` | Switch the settlement mode. |
+
+Names are case-insensitive. A command that changes data prints `Saved.`. Errors go to stderr and the CLI exits with code 1.
+
+### Answering the `event add` prompts
+
+| Prompt | How to answer |
+| --- | --- |
+| Title | Any text. |
+| Date | `yyyy-MM-dd`, or leave blank for today. |
+| Total | The amount, for example `107.91`. Use a negative number for a refund. |
+| Paid by | A single name if one person paid the whole total, otherwise `name=amount, ...`. |
+| Split | `equal`, `exact`, `percentage` or `proportional`. Leave blank for equal. |
+| Participants | For `equal`, a list of names, or leave blank for everyone. For other methods, `name=value, ...`. |
+| Covered | `name=coverer, ...`, for example `Binh=An` if An pays Binh's share. Leave blank for none. |
+
+The event is checked once all the prompts are answered. If anything is wrong, nothing is saved and every problem is listed.
+
+## Manual test walkthrough
+
+Run these from an empty folder. Each step shows what you should see.
+
+### 1. Simplified vs direct settlement
+
+Create a group with five members.
+
+```
+wpw group create Trip
+wpw member add Trip An
+wpw member add Trip Binh
+wpw member add Trip Chi
+wpw member add Trip Dung
+wpw member add Trip Em
+```
+
+Add two events with `wpw event add Trip` and these answers.
+
+| Prompt | Lunch | Taxi |
+| --- | --- | --- |
+| Title | `Lunch` | `Taxi` |
+| Date | `2026-12-17` | `2026-12-17` |
+| Total | `60` | `30` |
+| Paid by | `An` | `Dung` |
+| Split | blank | blank |
+| Participants | `An, Binh, Chi` | `Chi, Dung, Em` |
+| Covered | blank | blank |
+
+```
+> wpw event list Trip
+  1  2026-12-17  Lunch  60.00  Equal  paid by An 60.00
+  2  2026-12-17  Taxi  30.00  Equal  paid by Dung 30.00
+
+> wpw balances Trip
+An                  +40.00
+Binh                -20.00
+Chi                 -30.00
+Dung                +20.00
+Em                  -10.00
+
+> wpw settle Trip
+Chi pays An 30.00
+Binh pays Dung 20.00
+Em pays An 10.00
+```
+
+Binh only ate lunch, which An paid for, but simplified mode has Binh pay Dung. The explanation says so.
+
+```
+> wpw explain Trip Binh
+Binh (Simplified)
+Event                           Paid      Share        Net
+1 Lunch                         0.00      20.00     -20.00
+Balance                                             -20.00
+
+Binh pays Dung 20.00
+  You may be paying someone who didn't pay for you. This reduces the number of transfers. Your total stays the same.
+```
+
+An gets a note on the payment from Em, because An never paid for Em.
+
+```
+> wpw explain Trip An
+An (Simplified)
+Event                           Paid      Share        Net
+1 Lunch                        60.00      20.00     +40.00
+Balance                                             +40.00
+
+Chi pays An 30.00
+Em pays An 10.00
+  You may receive money from someone you didn't pay for. This reduces the number of transfers. Your total stays the same.
+```
+
+Switch to direct mode. There are now four payments, and each one goes to someone who actually paid for the payer.
+
+```
+> wpw mode Trip direct
+> wpw settle Trip
+Binh pays An 20.00
+Chi pays An 20.00
+Chi pays Dung 10.00
+Em pays Dung 10.00
+```
+
+`wpw explain Trip An` now shows Binh and Chi paying An, with no notes. Switch back with `wpw mode Trip simplified`.
+
+### 2. Tax and service charge, with a treat
+
+The bill is 107.91 including charges. The subtotals are An 35, Binh 35 and Chi 20, and An treats Binh.
+
+```
+wpw group create Dinner
+wpw member add Dinner An
+wpw member add Dinner Binh
+wpw member add Dinner Chi
+wpw event add Dinner
+```
+
+Answers: `Dinner`, blank, `107.91`, `An`, `proportional`, `An=35, Binh=35, Chi=20`, `Binh=An`.
+
+```
+> wpw explain Dinner An
+An (Simplified)
+Event                           Paid      Share        Net
+1 Dinner                      107.91      83.93     +23.98
+Balance                                             +23.98
+
+Chi pays An 23.98
+```
+
+An's share is An's own 41.97 plus Binh's 41.96. `wpw explain Dinner Binh` shows a share of 0.00 and "No payments needed."
+
+### 3. Two payers, a refund, exact and percentage splits
+
+```
+wpw group create Hotel
+wpw member add Hotel An
+wpw member add Hotel Binh
+wpw member add Hotel Chi
+```
+
+Add four events with `wpw event add Hotel`.
+
+| Prompt | Room | Tickets (refund) | Drinks | Snacks |
+| --- | --- | --- | --- | --- |
+| Title | `Room` | `Tickets` | `Drinks` | `Snacks` |
+| Date | blank | blank | blank | blank |
+| Total | `120` | `-30` | `50` | `10` |
+| Paid by | `An=80, Binh=40` | `An` | `Chi` | `Binh` |
+| Split | blank | blank | `exact` | `percentage` |
+| Participants | blank | blank | `An=10, Binh=15.50, Chi=24.50` | `An=33.33, Binh=33.33, Chi=33.34` |
+| Covered | blank | blank | blank | blank |
+
+In the Tickets refund, An received 30 back on behalf of everyone, so An now owes each of the others their 10.
+
+```
+> wpw balances Hotel
+An                   +6.67
+Binh                 +1.17
+Chi                  -7.84
+
+> wpw settle Hotel
+Chi pays An 6.67
+Chi pays Binh 1.17
+```
+
+Check the arithmetic with `wpw explain Hotel Chi`. The net values per event add up to the balance.
+
+```
+Event                           Paid      Share        Net
+1 Room                          0.00      40.00     -40.00
+2 Tickets                       0.00     -10.00     +10.00
+3 Drinks                       50.00      24.50     +25.50
+4 Snacks                        0.00       3.34      -3.34
+Balance                                              -7.84
+```
+
+Chi gets the extra cent on Snacks because Chi's percentage is the largest.
+
+In direct mode, a note appears because Room had two payers.
+
+```
+> wpw mode Hotel direct
+> wpw settle Hotel
+An pays Binh 13.33
+Binh pays Chi 12.16
+Chi pays An 20.00
+Note: when an event has several payers, who owes which payer follows a fixed order. Other splits between payers are equally fair.
+```
+
+Direct mode needs three payments here, which go around in a circle, while simplified mode needs two. That is the cost of only paying people who paid for you.
+
+Remove the refund and check that the balances update.
+
+```
+> wpw event remove Hotel 2
+> wpw balances Hotel
+An                  +26.67
+Binh                 -8.83
+Chi                 -17.84
+```
+
+### 4. Errors
+
+Each of these should print the message shown, exit with code 1 and save nothing.
+
+| Try | Message |
+| --- | --- |
+| `wpw group create trip` | `A group named 'trip' already exists.` |
+| `wpw member add Trip AN` | `A member named 'AN' already exists in 'Trip'.` |
+| `event add` with payer `Zed` | `No member named 'Zed' in group 'Trip'.` |
+| `event add`, total `30`, paid by `An=20` | `Payments do not add up to the total.` |
+| `event add`, split `percentage`, `An=50, Binh=40` | `Percentages do not add up to 100.` |
+| `event add`, covered `An=An` | `Participant An cannot cover themselves.` |
+| `event add`, total `30.001` | `Total has more than 2 decimal places.` |
+| `wpw mode Trip 5` | `'5' is not one of: simplified, direct.` |
+| `wpw event remove Trip 99` | `No event 99 in 'Trip'.` |
+| `wpw explain Trip Nobody` | `No member named 'Nobody' in group 'Trip'.` |
+| `wpw hello` | The usage text. |
+
+## Automated tests
+
+```
+dotnet test WhoPayWho.slnx
+dotnet test WhoPayWho.slnx --filter "FullyQualifiedName~ShareCalculatorTests"
+```
+
+The tests cover the calculations and validation in Core. They check that balances add up to 0 and that applying the suggested payments clears every balance. The CLI has no automated tests, and this walkthrough covers it.
+
+## Project layout
+
+```
+WhoPayWho.slnx
+  src/WhoPayWho.Core/            models, validation and calculations, no file or console access
+  src/WhoPayWho.Cli/             commands, prompts and data.json storage
+  tests/WhoPayWho.Core.Tests/    xUnit tests for Core
+docs/plan.md                     design and test cases
+```

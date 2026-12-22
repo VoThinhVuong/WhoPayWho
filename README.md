@@ -333,6 +333,19 @@ Each of these should print the message shown, exit with code 1 and save nothing.
 | `wpw explain Trip Nobody` | `No member named 'Nobody' in group 'Trip'.` |
 | `wpw hello` | The usage text. |
 
+## Database (API in progress)
+
+An HTTP API backed by PostgreSQL is being built. So far it has the schema but no endpoints. To create a local database and look at the tables:
+
+```
+docker compose up -d db
+dotnet tool restore
+dotnet ef database update --project src/WhoPayWho.Api
+docker compose exec db psql -U postgres -d whopaywho -c "\dt"
+```
+
+The first update logs a failed `__EFMigrationsHistory` query before applying the migration. That is expected, because the table doesn't exist yet. The database has no password and only accepts connections from this machine. `docker compose down -v` deletes it.
+
 ## Automated tests
 
 ```
@@ -340,7 +353,7 @@ dotnet test WhoPayWho.slnx
 dotnet test WhoPayWho.slnx --filter "FullyQualifiedName~ShareCalculatorTests"
 ```
 
-The tests cover the calculations and validation in Core. They check that balances add up to 0 and that applying the suggested payments clears every balance. The CLI has no automated tests, and this walkthrough covers it.
+The Core tests cover the calculations and validation. They check that balances add up to 0 and that applying the suggested payments clears every balance. The API tests check the database schema against a throwaway PostgreSQL container, so they need Docker running. The CLI has no automated tests, and this walkthrough covers it.
 
 ## Project layout
 
@@ -348,6 +361,8 @@ The tests cover the calculations and validation in Core. They check that balance
 WhoPayWho.slnx
   src/WhoPayWho.Core/            models, validation and calculations, no file or console access
   src/WhoPayWho.Cli/             commands, prompts and data.json storage
+  src/WhoPayWho.Api/             database schema and migrations (endpoints to come)
   tests/WhoPayWho.Core.Tests/    xUnit tests for Core
+  tests/WhoPayWho.Api.Tests/     xUnit tests on PostgreSQL
 docs/plan.md                     design and test cases
 ```

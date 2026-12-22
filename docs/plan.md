@@ -8,7 +8,9 @@ A .NET 10 console app that records group events, calculates balances and suggest
 
 **In:** groups, members, events (payers, participants, split), balances, simplified payments (default), explanations, direct debts (optional).
 
-**Later:** recording repayments, confirmation, mode locking, disputes, permissions, audit log, database, API, sign-in, currencies, exact subset search.
+**Next:** a PostgreSQL database and an HTTP API, including recording repayments. See [API and database](#api-and-database).
+
+**Later:** confirmation, mode locking, disputes, permissions, audit log, sign-in, currencies, exact subset search.
 
 ## Solution layout
 
@@ -16,7 +18,9 @@ A .NET 10 console app that records group events, calculates balances and suggest
 WhoPayWho.slnx
   src/WhoPayWho.Core/              models and algorithms, no I/O
   src/WhoPayWho.Cli/               commands and JSON storage
+  src/WhoPayWho.Api/               HTTP API, EF Core and migrations
   tests/WhoPayWho.Core.Tests/      xUnit
+  tests/WhoPayWho.Api.Tests/       xUnit against a PostgreSQL container
 ```
 
 ## Data model
@@ -170,6 +174,37 @@ For each simplified transfer that involves the member, check whether the direct 
   > You may receive money from someone you didn't pay for. This reduces the number of transfers. Your total stays the same.
 
 "Your total stays the same" holds because in both modes each person's net transfers equal minus their balance.
+
+## API and database
+
+The API is a second front end over Core. The CLI keeps using `data.json`.
+
+**Done when:** a full outing runs through the API, with integration tests against a real PostgreSQL container.
+
+### Tables
+
+Table | Holds
+--- | ---
+`users` | people
+`groups` | name and settlement mode
+`memberships` | a user in a group, with their name in that group. Its ID is the member ID Core uses
+`events` | an `Event` without its lists
+`event_payments` | who paid how much
+`event_participants` | what was entered per participant: value and covering member
+`event_items` | personal items of an itemized event
+`settlements` | repayments actually made
+
+- Only entered facts are stored. Shares, balances and suggested transfers are calculated by Core on every read.
+- The database enforces what one row or one index can: unique names ignoring case, one payment and one participant entry per member per event, positive item and repayment amounts, no covering or repaying yourself, and no deleting a member who has history.
+- Core enforces rules across rows, such as payments adding up to the total. The API must also check that every member referenced belongs to the event's group.
+
+### Milestones
+
+1. Schema, first migration and tests on PostgreSQL.
+2. Group and member endpoints.
+3. Event endpoints, validated by Core.
+4. Balances, settlements and explanations. A repayment raises the payer's balance and lowers the recipient's.
+5. A full outing through the API, and docs.
 
 ## CLI commands
 

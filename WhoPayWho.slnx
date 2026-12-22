@@ -1,9 +1,11 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/WhoPayWho.Api/WhoPayWho.Api.csproj" />
     <Project Path="src/WhoPayWho.Cli/WhoPayWho.Cli.csproj" />
     <Project Path="src/WhoPayWho.Core/WhoPayWho.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/WhoPayWho.Api.Tests/WhoPayWho.Api.Tests.csproj" />
     <Project Path="tests/WhoPayWho.Core.Tests/WhoPayWho.Core.Tests.csproj" />
   </Folder>
 </Solution>

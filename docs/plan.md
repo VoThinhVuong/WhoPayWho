@@ -202,7 +202,9 @@ Table | Holds
 
 1. Schema, first migration and tests on PostgreSQL.
 2. Group and member endpoints.
-3. Event endpoints, validated by Core.
+3. Event endpoints, validated by Core: POST and GET `/groups/{groupId}/events`,
+   GET and DELETE `/groups/{groupId}/events/{id}`. Save the event and all
+   related inputs together. Return 404 if the group or requested event is missing.
 4. Balances, settlements and explanations. A repayment raises the payer's balance and lowers the recipient's.
 5. A full outing through the API, and docs.
 

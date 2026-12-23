@@ -34,3 +34,33 @@ Content-Type: application/json
 
 ### Missing group (404)
 GET {{base}}/groups/0
+
+### Add a second member
+# @name binh
+POST {{base}}/groups/{{trip.response.body.$.id}}/members
+Content-Type: application/json
+
+{"name":"Binh"}
+
+### Record lunch
+# @name lunch
+POST {{base}}/groups/{{trip.response.body.$.id}}/events
+Content-Type: application/json
+
+{
+  "title": "Lunch",
+  "date": "2026-12-17",
+  "total": 90,
+  "split": "Equal",
+  "payments": [{"memberId": {{member.response.body.$.id}}, "amount": 90}],
+  "participants": [{"memberId": {{member.response.body.$.id}}}, {"memberId": {{binh.response.body.$.id}}}]
+}
+
+### List events
+GET {{base}}/groups/{{trip.response.body.$.id}}/events
+
+### Read lunch
+GET {{base}}/groups/{{trip.response.body.$.id}}/events/{{lunch.response.body.$.id}}
+
+### Remove lunch
+DELETE {{base}}/groups/{{trip.response.body.$.id}}/events/{{lunch.response.body.$.id}}

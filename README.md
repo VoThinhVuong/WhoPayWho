@@ -335,7 +335,7 @@ Each of these should print the message shown, exit with code 1 and save nothing.
 
 ## Database (API in progress)
 
-The PostgreSQL API supports creating, listing and looking up groups and members. It does not share data with the CLI. To create a local database and look at the tables:
+The PostgreSQL API supports creating, listing and looking up groups, members and events. It does not share data with the CLI. To create a local database and look at the tables:
 
 ```
 docker compose up -d db
@@ -356,6 +356,15 @@ Each new member creates a new person; matching names across groups do not link u
 Names are trimmed. Blank names return 400, missing resources 404 and duplicate
 names 409 (case-insensitive, within the group for members).
 
+POST `/groups/{groupId}/events` with a title, ISO date, total, split name,
+payments and participants (see the lunch request above in the HTTP file).
+Use membership IDs from this group's members endpoint. For each participant,
+`value` defaults to zero and `coveredBy` is optional. For `Itemized`, also send
+`itemization` with `subtotal` and `items` (`memberId`, `amount`, optional `label`).
+Send `participants: []` if items cover everything and nobody shares the rest.
+Invalid inputs return 400. GET the collection to list events or GET the returned
+`Location` for one event. DELETE that location removes the event (204).
+
 ## Automated tests
 
 ```
@@ -372,6 +381,7 @@ WhoPayWho.slnx
   src/WhoPayWho.Core/            models, validation and calculations, no file or console access
   src/WhoPayWho.Cli/             commands, prompts and data.json storage
   src/WhoPayWho.Api/             HTTP endpoints, database schema and migrations
+    Features/Events/             event routes, service and request/response types
     Features/Groups/             group and member routes, service and request/response types
     Data/Entities/               one class per database table
     Data/Migrations/             EF Core schema history

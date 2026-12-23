@@ -36,6 +36,16 @@ Amounts have at most 2 decimal places. When a split doesn't divide evenly, the l
 - **`simplified`** (default) uses as few payments as possible. The member who owes the most pays the member owed the most, and this repeats until everyone is at 0. You may end up paying someone who never paid for you. Your total is the same either way.
 - **`direct`** only has you pay people who actually paid for you. It works out the debts event by event, adds them up per pair of people, and cancels out debts that go both ways. It can need more payments than simplified mode.
 
+## Start the local stack
+
+Run `docker compose up -d --build --wait` from this folder and open [WhoPayWho](http://localhost:8080). This applies pending migrations to the local development database. Use `docker compose down` to stop the stack and keep its data. See the [deployment guide](lessons/deployment.md) for isolated tests, hot reload, CI and the Vercel/AWS plan. Keep this stack local while group access is public.
+
+## Preview the Playful Social screens
+
+From `frontend/`, run `pnpm install --frozen-lockfile` and `pnpm run review`, then open `frontend/dist/review.html` in a browser. This standalone file contains the sample screens and embedded fonts. No API or account is required. Use the screen selector to explore Playful Social with sample data.
+
+For the live account flow, follow the [frontend guide](frontend/README.md). Only account actions use the API. The other screens use the same fictional trip and show no private group data. See the [React authentication lesson](lessons/01-4-react-authentication.md).
+
 ## Build
 
 See the [architecture](docs/architecture.md), [sign-in lesson](lessons/01-authentication.md) and [monorepo lesson](lessons/01-1-monorepo.md). Run the examples from the repository root. Group endpoints are still public during development.

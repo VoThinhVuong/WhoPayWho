@@ -1,0 +1,12 @@
+**
+!src/
+!src/WhoPayWho.Api/
+!src/WhoPayWho.Api/**
+!src/WhoPayWho.Core/
+!src/WhoPayWho.Core/**
+**/obj
+**/bin
+**/*.user
+**/*.pfx
+**/.env*
+**/appsettings.Development.json

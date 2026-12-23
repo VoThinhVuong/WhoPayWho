@@ -6,9 +6,44 @@ services:
       # Local development only: no password, and reachable from this machine alone.
       POSTGRES_HOST_AUTH_METHOD: trust
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "whopaywho"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
     volumes:
       - db-data:/var/lib/postgresql
+
+  migrate:
+    pull_policy: never
+    image: ${COMPOSE_PROJECT_NAME}-api:local
+    command: ["--migrate"]
+    environment: &database
+      ConnectionStrings__Default: Host=db;Database=whopaywho;Username=postgres
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    image: ${COMPOSE_PROJECT_NAME}-api:local
+    build: ./backend
+    environment: *database
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    depends_on:
+      - api
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
 
 volumes:
   db-data:

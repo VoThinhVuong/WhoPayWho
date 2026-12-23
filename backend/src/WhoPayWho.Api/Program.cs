@@ -35,12 +35,21 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 var app = builder.Build();
 
+// Explicit one-shot process. Regular web replicas never migrate on startup.
+if (args is ["--migrate"])
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+    return;
+}
+
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapRazorPages();
 app.MapAuth();
+app.MapGet("/health", () => Results.Ok()).ExcludeFromDescription();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 app.MapGroups();
 app.MapMembers();

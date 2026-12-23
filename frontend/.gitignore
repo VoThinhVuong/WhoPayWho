@@ -1,0 +1,6 @@
+dist/
+coverage/
+playwright-report/
+.env.local
+.env.*.local
+*.tsbuildinfo

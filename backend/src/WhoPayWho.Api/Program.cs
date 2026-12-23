@@ -1,5 +1,9 @@
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Identity;
+using WhoPayWho.Api.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using WhoPayWho.Api.Data;
+using WhoPayWho.Api.Features.Auth;
 using WhoPayWho.Api.Features.Events;
 using WhoPayWho.Api.Features.Groups;
 using WhoPayWho.Api.Features.Settlements;
@@ -7,6 +11,18 @@ using WhoPayWho.Api.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
+builder.Services.AddRazorPages();
+builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
+builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<IPasswordHasher<UserRow>, PasswordHasher<UserRow>>();
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/";
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    });
+builder.Services.AddAuthorization();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = false);
@@ -21,6 +37,10 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapRazorPages();
+app.MapAuth();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 app.MapGroups();
 app.MapMembers();

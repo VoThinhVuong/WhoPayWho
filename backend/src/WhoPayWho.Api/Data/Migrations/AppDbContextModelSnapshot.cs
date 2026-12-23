@@ -23,7 +23,7 @@ namespace WhoPayWho.Api.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("WhoPayWho.Api.Data.EventItemRow", b =>
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.EventItemRow", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -65,7 +65,7 @@ namespace WhoPayWho.Api.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("WhoPayWho.Api.Data.EventParticipantRow", b =>
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.EventParticipantRow", b =>
                 {
                     b.Property<int>("EventId")
                         .HasColumnType("integer")
@@ -99,7 +99,7 @@ namespace WhoPayWho.Api.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("WhoPayWho.Api.Data.EventPaymentRow", b =>
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.EventPaymentRow", b =>
                 {
                     b.Property<int>("EventId")
                         .HasColumnType("integer")
@@ -123,7 +123,7 @@ namespace WhoPayWho.Api.Data.Migrations
                     b.ToTable("event_payments", (string)null);
                 });
 
-            modelBuilder.Entity("WhoPayWho.Api.Data.EventRow", b =>
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.EventRow", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -172,7 +172,7 @@ namespace WhoPayWho.Api.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("WhoPayWho.Api.Data.GroupRow", b =>
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.GroupRow", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -202,7 +202,7 @@ namespace WhoPayWho.Api.Data.Migrations
                     b.ToTable("groups", (string)null);
                 });
 
-            modelBuilder.Entity("WhoPayWho.Api.Data.MembershipRow", b =>
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.MembershipRow", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -242,7 +242,7 @@ namespace WhoPayWho.Api.Data.Migrations
                     b.ToTable("memberships", (string)null);
                 });
 
-            modelBuilder.Entity("WhoPayWho.Api.Data.SettlementRow", b =>
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.SettlementRow", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -292,7 +292,7 @@ namespace WhoPayWho.Api.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("WhoPayWho.Api.Data.UserRow", b =>
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.UserRow", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -301,27 +301,39 @@ namespace WhoPayWho.Api.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Login")
+                        .HasColumnType("text")
+                        .HasColumnName("login");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("name");
 
+                    b.Property<string>("PasswordHash")
+                        .HasColumnType("text")
+                        .HasColumnName("password_hash");
+
                     b.HasKey("Id")
                         .HasName("pk_users");
+
+                    b.HasIndex("Login")
+                        .IsUnique()
+                        .HasDatabaseName("ix_users_login");
 
                     b.ToTable("users", (string)null);
                 });
 
-            modelBuilder.Entity("WhoPayWho.Api.Data.EventItemRow", b =>
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.EventItemRow", b =>
                 {
-                    b.HasOne("WhoPayWho.Api.Data.EventRow", null)
+                    b.HasOne("WhoPayWho.Api.Data.Entities.EventRow", null)
                         .WithMany("Items")
                         .HasForeignKey("EventId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_event_items_events_event_id");
 
-                    b.HasOne("WhoPayWho.Api.Data.MembershipRow", null)
+                    b.HasOne("WhoPayWho.Api.Data.Entities.MembershipRow", null)
                         .WithMany()
                         .HasForeignKey("MembershipId")
                         .OnDelete(DeleteBehavior.NoAction)
@@ -329,22 +341,22 @@ namespace WhoPayWho.Api.Data.Migrations
                         .HasConstraintName("fk_event_items_memberships_membership_id");
                 });
 
-            modelBuilder.Entity("WhoPayWho.Api.Data.EventParticipantRow", b =>
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.EventParticipantRow", b =>
                 {
-                    b.HasOne("WhoPayWho.Api.Data.MembershipRow", null)
+                    b.HasOne("WhoPayWho.Api.Data.Entities.MembershipRow", null)
                         .WithMany()
                         .HasForeignKey("CoveredById")
                         .OnDelete(DeleteBehavior.NoAction)
                         .HasConstraintName("fk_event_participants_memberships_covered_by_id");
 
-                    b.HasOne("WhoPayWho.Api.Data.EventRow", null)
+                    b.HasOne("WhoPayWho.Api.Data.Entities.EventRow", null)
                         .WithMany("Participants")
                         .HasForeignKey("EventId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_event_participants_events_event_id");
 
-                    b.HasOne("WhoPayWho.Api.Data.MembershipRow", null)
+                    b.HasOne("WhoPayWho.Api.Data.Entities.MembershipRow", null)
                         .WithMany()
                         .HasForeignKey("MembershipId")
                         .OnDelete(DeleteBehavior.NoAction)
@@ -352,16 +364,16 @@ namespace WhoPayWho.Api.Data.Migrations
                         .HasConstraintName("fk_event_participants_memberships_membership_id");
                 });
 
-            modelBuilder.Entity("WhoPayWho.Api.Data.EventPaymentRow", b =>
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.EventPaymentRow", b =>
                 {
-                    b.HasOne("WhoPayWho.Api.Data.EventRow", null)
+                    b.HasOne("WhoPayWho.Api.Data.Entities.EventRow", null)
                         .WithMany("Payments")
                         .HasForeignKey("EventId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_event_payments_events_event_id");
 
-                    b.HasOne("WhoPayWho.Api.Data.MembershipRow", null)
+                    b.HasOne("WhoPayWho.Api.Data.Entities.MembershipRow", null)
                         .WithMany()
                         .HasForeignKey("MembershipId")
                         .OnDelete(DeleteBehavior.NoAction)
@@ -369,9 +381,9 @@ namespace WhoPayWho.Api.Data.Migrations
                         .HasConstraintName("fk_event_payments_memberships_membership_id");
                 });
 
-            modelBuilder.Entity("WhoPayWho.Api.Data.EventRow", b =>
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.EventRow", b =>
                 {
-                    b.HasOne("WhoPayWho.Api.Data.GroupRow", null)
+                    b.HasOne("WhoPayWho.Api.Data.Entities.GroupRow", null)
                         .WithMany("Events")
                         .HasForeignKey("GroupId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -379,16 +391,16 @@ namespace WhoPayWho.Api.Data.Migrations
                         .HasConstraintName("fk_events_groups_group_id");
                 });
 
-            modelBuilder.Entity("WhoPayWho.Api.Data.MembershipRow", b =>
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.MembershipRow", b =>
                 {
-                    b.HasOne("WhoPayWho.Api.Data.GroupRow", null)
+                    b.HasOne("WhoPayWho.Api.Data.Entities.GroupRow", null)
                         .WithMany("Memberships")
                         .HasForeignKey("GroupId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_memberships_groups_group_id");
 
-                    b.HasOne("WhoPayWho.Api.Data.UserRow", "User")
+                    b.HasOne("WhoPayWho.Api.Data.Entities.UserRow", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.NoAction)
@@ -398,23 +410,23 @@ namespace WhoPayWho.Api.Data.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("WhoPayWho.Api.Data.SettlementRow", b =>
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.SettlementRow", b =>
                 {
-                    b.HasOne("WhoPayWho.Api.Data.MembershipRow", null)
+                    b.HasOne("WhoPayWho.Api.Data.Entities.MembershipRow", null)
                         .WithMany()
                         .HasForeignKey("FromMembershipId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("fk_settlements_memberships_from_membership_id");
 
-                    b.HasOne("WhoPayWho.Api.Data.GroupRow", null)
+                    b.HasOne("WhoPayWho.Api.Data.Entities.GroupRow", null)
                         .WithMany("Settlements")
                         .HasForeignKey("GroupId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_settlements_groups_group_id");
 
-                    b.HasOne("WhoPayWho.Api.Data.MembershipRow", null)
+                    b.HasOne("WhoPayWho.Api.Data.Entities.MembershipRow", null)
                         .WithMany()
                         .HasForeignKey("ToMembershipId")
                         .OnDelete(DeleteBehavior.NoAction)
@@ -422,7 +434,7 @@ namespace WhoPayWho.Api.Data.Migrations
                         .HasConstraintName("fk_settlements_memberships_to_membership_id");
                 });
 
-            modelBuilder.Entity("WhoPayWho.Api.Data.EventRow", b =>
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.EventRow", b =>
                 {
                     b.Navigation("Items");
 
@@ -431,7 +443,7 @@ namespace WhoPayWho.Api.Data.Migrations
                     b.Navigation("Payments");
                 });
 
-            modelBuilder.Entity("WhoPayWho.Api.Data.GroupRow", b =>
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.GroupRow", b =>
                 {
                     b.Navigation("Events");
 

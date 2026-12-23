@@ -31,6 +31,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         // Makes "An" and "an" equal, so unique indexes ignore case.
         model.HasCollation(IgnoreCase, locale: "und-u-ks-level2", provider: "icu", deterministic: false);
 
+        model.Entity<UserRow>().HasIndex(u => u.Login).IsUnique();
+
         model.Entity<GroupRow>(group =>
         {
             group.Property(g => g.Name).UseCollation(IgnoreCase);

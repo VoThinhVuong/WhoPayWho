@@ -10,17 +10,17 @@ A .NET 10 console app that records group events, calculates balances and suggest
 
 **Next:** a PostgreSQL database and an HTTP API, including recording repayments. See [API and database](#api-and-database).
 
-**Later:** confirmation, mode locking, disputes, permissions, audit log, sign-in, currencies, exact subset search.
+**Later:** confirmation, mode locking, disputes, permissions, audit log, currencies, exact subset search.
 
 ## Solution layout
 
 ```
-WhoPayWho.slnx
-  src/WhoPayWho.Core/              models and algorithms, no I/O
-  src/WhoPayWho.Cli/               commands and JSON storage
-  src/WhoPayWho.Api/               HTTP API, EF Core and migrations
-  tests/WhoPayWho.Core.Tests/      xUnit
-  tests/WhoPayWho.Api.Tests/       xUnit against a PostgreSQL container
+backend/WhoPayWho.slnx
+  backend/src/WhoPayWho.Core/              models and algorithms, no I/O
+  backend/src/WhoPayWho.Cli/               commands and JSON storage
+  backend/src/WhoPayWho.Api/               HTTP API, EF Core and migrations
+  backend/tests/WhoPayWho.Core.Tests/      xUnit
+  backend/tests/WhoPayWho.Api.Tests/       xUnit against a PostgreSQL container
 ```
 
 ## Data model

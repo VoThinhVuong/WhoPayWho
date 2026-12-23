@@ -38,10 +38,12 @@ Amounts have at most 2 decimal places. When a split doesn't divide evenly, the l
 
 ## Build
 
+See the [architecture](docs/architecture.md), [sign-in lesson](lessons/01-authentication.md) and [monorepo lesson](lessons/01-1-monorepo.md). Run the examples from the repository root. Group endpoints are still public during development.
+
 Requires the .NET 10 SDK.
 
 ```
-dotnet build WhoPayWho.slnx
+dotnet build backend/WhoPayWho.slnx
 ```
 
 Build the whole solution after changing code. `dotnet test` doesn't rebuild the CLI project, so the CLI can keep running old code.
@@ -51,16 +53,16 @@ To save typing, give the built executable a short name.
 PowerShell:
 
 ```powershell
-Set-Alias wpw "$PWD\src\WhoPayWho.Cli\bin\Debug\net10.0\WhoPayWho.Cli.exe"
+Set-Alias wpw "$PWD\backend\src\WhoPayWho.Cli\bin\Debug\net10.0\WhoPayWho.Cli.exe"
 ```
 
 bash:
 
 ```bash
-alias wpw="$PWD/src/WhoPayWho.Cli/bin/Debug/net10.0/WhoPayWho.Cli"
+alias wpw="$PWD/backend/src/WhoPayWho.Cli/bin/Debug/net10.0/WhoPayWho.Cli"
 ```
 
-You can also run it without building first: `dotnet run --project src/WhoPayWho.Cli -- <command>`.
+You can also run it without building first: `dotnet run --project backend/src/WhoPayWho.Cli -- <command>`.
 
 ## Data
 
@@ -339,15 +341,17 @@ The PostgreSQL API supports creating, listing and looking up groups, members and
 
 ```
 docker compose up -d db
+cd backend
 dotnet tool restore
 dotnet ef database update --project src/WhoPayWho.Api
+cd ..
 docker compose exec db psql -U postgres -d whopaywho -c "\dt"
 ```
 
 The first update logs a failed `__EFMigrationsHistory` query before applying the migration. That is expected, because the table doesn't exist yet. The database has no password and only accepts connections from this machine. `docker compose down -v` deletes it.
 
-Run `dotnet run --project src/WhoPayWho.Api --launch-profile http` and try
-[the requests](src/WhoPayWho.Api/WhoPayWho.Api.http) in order. Development
+Run `dotnet run --project backend/src/WhoPayWho.Api --launch-profile http` and try
+[the requests](backend/src/WhoPayWho.Api/WhoPayWho.Api.http) in order. Development
 OpenAPI: http://localhost:5267/openapi/v1.json.
 
 POST a JSON name to `/groups` or `/groups/{groupId}/members`. Follow the
@@ -381,7 +385,7 @@ With Docker running, replay the five-member lunch and taxi example entirely
 through HTTP against temporary PostgreSQL, once per settlement mode:
 
 ```powershell
-dotnet test tests\WhoPayWho.Api.Tests --filter "FullyQualifiedName~OutingTests"
+dotnet test backend\tests\WhoPayWho.Api.Tests --filter "FullyQualifiedName~OutingTests"
 ```
 
 The test checks the initial balances and Binh's explanation, records all three
@@ -389,8 +393,8 @@ simplified or four direct payments, then verifies five zero balances and no
 remaining suggestions in the selected mode. No local database setup is needed.
 
 ```
-dotnet test WhoPayWho.slnx
-dotnet test WhoPayWho.slnx --filter "FullyQualifiedName~ShareCalculatorTests"
+dotnet test backend/WhoPayWho.slnx
+dotnet test backend/WhoPayWho.slnx --filter "FullyQualifiedName~ShareCalculatorTests"
 ```
 
 The Core tests cover the calculations and validation. They check that balances add up to 0 and that applying the suggested payments clears every balance. The API tests check the database schema against a throwaway PostgreSQL container, so they need Docker running. The CLI has no automated tests, and this walkthrough covers it.
@@ -398,17 +402,17 @@ The Core tests cover the calculations and validation. They check that balances a
 ## Project layout
 
 ```
-WhoPayWho.slnx
-  src/WhoPayWho.Core/            models, validation and calculations, no file or console access
-  src/WhoPayWho.Cli/             commands, prompts and data.json storage
-  src/WhoPayWho.Api/             HTTP endpoints, database schema and migrations
+backend/WhoPayWho.slnx
+  backend/src/WhoPayWho.Core/            models, validation and calculations, no file or console access
+  backend/src/WhoPayWho.Cli/             commands, prompts and data.json storage
+  backend/src/WhoPayWho.Api/             HTTP endpoints, database schema and migrations
     Features/Events/             event routes, service and request/response types
     Features/Settlements/        balances, suggestions, repayments and explanations
     Features/Groups/             group and member routes, service and request/response types
     Data/Entities/               one class per database table
     Data/Migrations/             EF Core schema history
     Middleware/                  shared HTTP error handling
-  tests/WhoPayWho.Core.Tests/    xUnit tests for Core
-  tests/WhoPayWho.Api.Tests/     xUnit tests on PostgreSQL
+  backend/tests/WhoPayWho.Core.Tests/    xUnit tests for Core
+  backend/tests/WhoPayWho.Api.Tests/     xUnit tests on PostgreSQL
 docs/plan.md                     design and test cases
 ```

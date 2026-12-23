@@ -1,26 +1,26 @@
-﻿# Copilot Instructions: Who Pay Who
+# Copilot Instructions: Who Pay Who
 
-A .NET 10 console app for settling shared expenses after an outing. Users record who paid for each event and who shared it. The app shows balances, suggests who pays whom, and explains each person's amount so results are checkable.
+A .NET 10 API and CLI for settling shared expenses after an outing. Users record who paid for each event and who shared it. The app shows balances, suggests who pays whom, and explains each person's amount so results are checkable.
 
-[docs/plan.md](../docs/plan.md) is the source of truth for scope, data model, validation, algorithms, commands and test cases. Follow it. Anything listed there under **Later** (sign-in, currencies and so on) is out of scope.
+[docs/plan.md](../docs/plan.md) is the source of truth for scope, data model, validation, algorithms, commands and test cases. Follow it. See [architecture](../docs/architecture.md) for the accepted web direction and current scope.
 
 ## Layout and commands
 
 ```
-WhoPayWho.slnx
-  src/WhoPayWho.Core/              models, validation and algorithms, no I/O
-  src/WhoPayWho.Cli/               commands and JSON storage (data.json)
-  src/WhoPayWho.Api/               HTTP API, EF Core and migrations (PostgreSQL)
-  tests/WhoPayWho.Core.Tests/      xUnit
-  tests/WhoPayWho.Api.Tests/       xUnit, needs Docker
+backend/WhoPayWho.slnx
+  backend/src/WhoPayWho.Core/              models, validation and algorithms, no I/O
+  backend/src/WhoPayWho.Cli/               commands and JSON storage (data.json)
+  backend/src/WhoPayWho.Api/               HTTP API, EF Core and migrations (PostgreSQL)
+  backend/tests/WhoPayWho.Core.Tests/      xUnit
+  backend/tests/WhoPayWho.Api.Tests/       xUnit, needs Docker
 ```
 
-- Build: `dotnet build WhoPayWho.slnx`
-- Test: `dotnet test WhoPayWho.slnx`
-- Single test: `dotnet test WhoPayWho.slnx --filter "FullyQualifiedName~ShareCalculatorTests.Rounding"`
-- Run: `dotnet run --project src/WhoPayWho.Cli -- <command>`. Data is read from and written to `data.json` in the current directory (git-ignored).
-- Dev database: `docker compose up -d db`, then `dotnet tool restore` and `dotnet ef database update --project src/WhoPayWho.Api`.
-- New migration: `dotnet ef migrations add <Name> --project src/WhoPayWho.Api --output-dir Data/Migrations`. Read the generated SQL before committing.
+- Build: `dotnet build backend/WhoPayWho.slnx`
+- Test: `dotnet test backend/WhoPayWho.slnx`
+- Single test: `dotnet test backend/WhoPayWho.slnx --filter "FullyQualifiedName~ShareCalculatorTests.Rounding"`
+- Run: `dotnet run --project backend/src/WhoPayWho.Cli -- <command>`. Data is read from and written to `data.json` in the current directory (git-ignored).
+- Dev database: `docker compose up -d db`, then from backend/ `dotnet tool restore` and `dotnet ef database update --project src/WhoPayWho.Api`.
+- New migration from backend/: `dotnet ef migrations add <Name> --project src/WhoPayWho.Api --output-dir Data/Migrations`. Read the generated SQL before committing.
 
 ## Git messages
 

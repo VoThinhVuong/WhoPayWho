@@ -1,0 +1,28 @@
+# WhoPayWho architecture
+
+Accepted 24 December 2026. This document distinguishes decisions from shipped features.
+
+## Repository
+
+One Git repository keeps API changes, client updates and tests reviewable together. Each ecosystem owns its tools and dependencies. The root holds Compose, project documentation and lessons.
+
+- `backend/` contains the .NET solution, CLI, API, pure Core library, tests, SDK configuration and local tool manifest.
+- `frontend/` will contain the npm project. Keep component tests close to their features. Add root-level `e2e/` for Playwright when browser workflows span both applications.
+- Group backend and frontend code by feature. In React, `app/` assembles routes and providers, `features/` owns domain screens and interactions, and `shared/` contains reusable UI, API plumbing and utilities. Shared code must remain independent of features.
+
+## Product and technology
+
+Build a mobile-first installable PWA. Prioritise quick event entry, clear balances, accessible controls, currency formatting and explanations for each event. Use React, TypeScript and Vite with Tailwind CSS and shadcn/ui. Introduce React Router, TanStack Query, React Hook Form, Zod, Lucide and Motion as needed. Use Vitest and Testing Library for frontend tests.
+
+ASP.NET Core, EF Core and PostgreSQL own persistence and access control. Core remains authoritative for validation, rounding, shares, balances and transfers. Treat client previews as provisional. Generate TypeScript API contracts from OpenAPI with openapi-typescript. Keep unfinished form values separate from request DTOs.
+
+Serve the UI and API under one origin. Plan for a Vite development proxy and production routing under `/api`. The existing routes have no such prefix yet. Keep cookie authentication, protect state-changing requests against CSRF and check membership on the server. Keep Razor Pages usable until the React account screen replaces it.
+
+Use vite-plugin-pwa for installation, static assets, offline fallback and update prompts. Keep private API responses out of the shared asset cache. Later, isolate local drafts by account and clear private state on logout. Defer offline writes until retries, duplicate submissions, conflicts and permission changes are handled.
+
+## Sequence
+
+1. Authentication foundation and 1.1 repository restructuring are complete. Group APIs are still public. Keep the application local.
+2. 1.2 introduces React and Vite. 1.3 establishes the design system. 1.4 connects account screens.
+3. Milestone 2 enforces membership before private group screens. Milestones 3–6 cover groups, event entry, settlements and balance explanations.
+4. Milestones 7–9 cover PWA support, end-to-end verification and deployment.

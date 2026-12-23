@@ -2,6 +2,10 @@
 
 Group members share costs during an outing and settle up afterward.
 
+## Development
+
+Follow the [accepted architecture](docs/architecture.md). Work one milestone at a time and wait for the user's go-ahead before starting the next. Save each lesson in Markdown under `lessons/`, including the implementation, .NET concepts, comparisons with Go, JavaScript and Python, and verification steps.
+
 ## Language
 
 **Event**:

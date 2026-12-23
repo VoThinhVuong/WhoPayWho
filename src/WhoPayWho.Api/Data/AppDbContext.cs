@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using WhoPayWho.Api.Data.Entities;
 using WhoPayWho.Core;
 
 namespace WhoPayWho.Api.Data;

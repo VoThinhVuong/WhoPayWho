@@ -335,7 +335,7 @@ Each of these should print the message shown, exit with code 1 and save nothing.
 
 ## Database (API in progress)
 
-An HTTP API backed by PostgreSQL is being built. So far it has the schema but no endpoints. To create a local database and look at the tables:
+The PostgreSQL API supports creating, listing and looking up groups and members. It does not share data with the CLI. To create a local database and look at the tables:
 
 ```
 docker compose up -d db
@@ -345,6 +345,16 @@ docker compose exec db psql -U postgres -d whopaywho -c "\dt"
 ```
 
 The first update logs a failed `__EFMigrationsHistory` query before applying the migration. That is expected, because the table doesn't exist yet. The database has no password and only accepts connections from this machine. `docker compose down -v` deletes it.
+
+Run `dotnet run --project src/WhoPayWho.Api --launch-profile http` and try
+[the requests](src/WhoPayWho.Api/WhoPayWho.Api.http) in order. Development
+OpenAPI: http://localhost:5267/openapi/v1.json.
+
+POST a JSON name to `/groups` or `/groups/{groupId}/members`. Follow the
+`Location` header to read the created resource, or GET the collection to list it.
+Each new member creates a new person; matching names across groups do not link users.
+Names are trimmed. Blank names return 400, missing resources 404 and duplicate
+names 409 (case-insensitive, within the group for members).
 
 ## Automated tests
 
@@ -361,7 +371,11 @@ The Core tests cover the calculations and validation. They check that balances a
 WhoPayWho.slnx
   src/WhoPayWho.Core/            models, validation and calculations, no file or console access
   src/WhoPayWho.Cli/             commands, prompts and data.json storage
-  src/WhoPayWho.Api/             database schema and migrations (endpoints to come)
+  src/WhoPayWho.Api/             HTTP endpoints, database schema and migrations
+    Features/Groups/             group and member routes, service and request/response types
+    Data/Entities/               one class per database table
+    Data/Migrations/             EF Core schema history
+    Middleware/                  shared HTTP error handling
   tests/WhoPayWho.Core.Tests/    xUnit tests for Core
   tests/WhoPayWho.Api.Tests/     xUnit tests on PostgreSQL
 docs/plan.md                     design and test cases

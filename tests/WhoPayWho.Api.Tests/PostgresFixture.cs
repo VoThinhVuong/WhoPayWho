@@ -12,6 +12,8 @@ public class PostgresFixture : IAsyncLifetime
     private readonly PostgreSqlContainer _container =
         new PostgreSqlBuilder("postgres:18").WithCleanUp(false).WithAutoRemove(true).Build();
 
+    public string ConnectionString => _container.GetConnectionString();
+
     public AppDbContext NewContext() =>
         new(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(_container.GetConnectionString()).Options);
 

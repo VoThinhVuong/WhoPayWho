@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using WhoPayWho.Api.Data;
+using WhoPayWho.Api.Data.Entities;
 using WhoPayWho.Core;
 
 namespace WhoPayWho.Api.Tests;

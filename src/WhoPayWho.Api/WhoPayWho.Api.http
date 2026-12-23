@@ -1,0 +1,36 @@
+@base = http://localhost:5267
+
+### Create a group
+# @name trip
+POST {{base}}/groups
+Content-Type: application/json
+
+{"name":"Trip"}
+
+### List groups
+GET {{base}}/groups
+
+### Read the group
+GET {{base}}/groups/{{trip.response.body.$.id}}
+
+### Add a member
+# @name member
+POST {{base}}/groups/{{trip.response.body.$.id}}/members
+Content-Type: application/json
+
+{"name":"An"}
+
+### List members
+GET {{base}}/groups/{{trip.response.body.$.id}}/members
+
+### Read the member
+GET {{base}}/groups/{{trip.response.body.$.id}}/members/{{member.response.body.$.id}}
+
+### Duplicate name (409)
+POST {{base}}/groups
+Content-Type: application/json
+
+{"name":"trip"}
+
+### Missing group (404)
+GET {{base}}/groups/0

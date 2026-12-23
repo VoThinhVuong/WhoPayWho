@@ -51,7 +51,7 @@ public record Book(IReadOnlyList<Group> Groups)
 
     private Book Replace(Group group) => new([.. Groups.Select(g => g.Id == group.Id ? group : g)]);
 
-    private static string RequireName(string name) =>
+    public static string RequireName(string? name) =>
         string.IsNullOrWhiteSpace(name) ? throw new DomainException("Name is required.") : name.Trim();
 
     private static bool SameName(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);

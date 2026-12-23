@@ -8,7 +8,8 @@ public record Explanation(
     Member Member,
     IReadOnlyList<EventLine> Events,
     decimal Balance,
-    IReadOnlyList<ExplainedTransfer> Transfers);
+    IReadOnlyList<ExplainedTransfer> Transfers,
+    IReadOnlyList<Repayment> Repayments);
 
 public static class Explainer
 {
@@ -46,6 +47,8 @@ public static class Explainer
             : t.FromId == memberId ? PayerNote
             : RecipientNote)).ToList();
 
-        return new Explanation(member, lines, lines.Sum(l => l.Net), explained);
+        var repayments = group.Repayments.Where(p => p.FromId == memberId || p.ToId == memberId).ToList();
+        var balance = lines.Sum(l => l.Net) + repayments.Sum(p => p.FromId == memberId ? p.Amount : -p.Amount);
+        return new Explanation(member, lines, balance, explained, repayments);
     }
 }

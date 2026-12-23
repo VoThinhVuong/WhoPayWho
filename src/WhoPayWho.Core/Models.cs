@@ -32,7 +32,23 @@ public record Group(
     string Name,
     IReadOnlyList<Member> Members,
     IReadOnlyList<Event> Events,
-    SettlementMode Mode = SettlementMode.Simplified);
+    SettlementMode Mode = SettlementMode.Simplified)
+{
+    public IReadOnlyList<Repayment> Repayments { get; init; } = [];
+}
+
+public record Repayment(int Id, int FromId, int ToId, decimal Amount, DateOnly Date)
+{
+    public void Validate(IReadOnlyList<Member> members)
+    {
+        if (FromId == ToId) throw new DomainException("A member cannot repay themselves.");
+        if (!members.Any(m => m.Id == FromId) || !members.Any(m => m.Id == ToId))
+            throw new DomainException("Both members must belong to the group.");
+        if (Amount <= 0 || !EventValidator.HasTwoDecimals(Amount))
+            throw new DomainException("Repayment must be positive with at most 2 decimal places.");
+        if (Date == default) throw new DomainException("Date is required.");
+    }
+}
 
 public record Transfer(int FromId, int ToId, decimal Amount);
 

@@ -365,6 +365,16 @@ Send `participants: []` if items cover everything and nobody shares the rest.
 Invalid inputs return 400. GET the collection to list events or GET the returned
 `Location` for one event. DELETE that location removes the event (204).
 
+Under `/groups/{groupId}`, GET `/balances`, `/settlements` (suggestions only)
+or `/members/{id}/explanation`. For suggestions and explanations, append
+`?mode=Direct` or `?mode=Simplified` to override the group mode for that read.
+
+POST `/repayments` with `{"fromId":2,"toId":1,"amount":25,"date":"2026-12-23"}`
+using actual membership IDs. Follow `Location` to GET the saved payment.
+Each POST records another payment, even if it exceeds the current debt.
+Deleting an event does not remove repayments. The API records money already
+sent; it does not move money.
+
 ## Automated tests
 
 ```
@@ -382,6 +392,7 @@ WhoPayWho.slnx
   src/WhoPayWho.Cli/             commands, prompts and data.json storage
   src/WhoPayWho.Api/             HTTP endpoints, database schema and migrations
     Features/Events/             event routes, service and request/response types
+    Features/Settlements/        balances, suggestions, repayments and explanations
     Features/Groups/             group and member routes, service and request/response types
     Data/Entities/               one class per database table
     Data/Migrations/             EF Core schema history

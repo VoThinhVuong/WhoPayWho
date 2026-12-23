@@ -140,7 +140,7 @@ A participant with weight 0 never receives a leftover cent. There are always mor
 
 ### 2. Balances (`BalanceCalculator`)
 
-`balance = total paid − total share`, across all events. Positive means the person is owed. All balances must sum to zero.
+`balance = total paid − total share + repayments sent − repayments received`. Positive means the person is owed. All balances must sum to zero.
 
 ### 3. Simplified payments (`GreedySettler`)
 
@@ -156,7 +156,8 @@ At most n − 1 transfers, where n is the number of non-zero balances. Both sett
 1. For each event, calculate each person's paid − share.
 2. Run the greedy matching on that event alone.
 3. Add up the results by pair of people.
-4. Net opposite directions (A owes B 20, B owes A 5 → A pays B 15).
+4. Add recorded repayments in reverse direction before netting. A payment from B to A offsets B's debt to A.
+5. Net opposite directions (A owes B 20, B owes A 5 → A pays B 15).
 
 Reusing the greedy matching per event handles several payers without rounding mismatches.
 
@@ -205,7 +206,10 @@ Table | Holds
 3. Event endpoints, validated by Core: POST and GET `/groups/{groupId}/events`,
    GET and DELETE `/groups/{groupId}/events/{id}`. Save the event and all
    related inputs together. Return 404 if the group or requested event is missing.
-4. Balances, settlements and explanations. A repayment raises the payer's balance and lowers the recipient's.
+4. Balances, settlement suggestions and member explanations are calculated on read.
+   Record any positive repayment in whole cents between distinct group members,
+   even without a suggested debt. A repayment raises the sender's balance and
+   lowers the recipient's. Show repayments separately from event lines.
 5. A full outing through the API, and docs.
 
 ## CLI commands

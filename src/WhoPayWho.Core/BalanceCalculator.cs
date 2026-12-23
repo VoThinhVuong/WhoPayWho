@@ -18,6 +18,11 @@ public static class BalanceCalculator
         foreach (var e in group.Events)
             foreach (var (id, net) in EventNets(e))
                 balances[id] = balances.GetValueOrDefault(id) + net;
+        foreach (var payment in group.Repayments)
+        {
+            balances[payment.FromId] += payment.Amount;
+            balances[payment.ToId] -= payment.Amount;
+        }
         return balances;
     }
 }

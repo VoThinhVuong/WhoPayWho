@@ -62,5 +62,29 @@ GET {{base}}/groups/{{trip.response.body.$.id}}/events
 ### Read lunch
 GET {{base}}/groups/{{trip.response.body.$.id}}/events/{{lunch.response.body.$.id}}
 
-### Remove lunch
+### Outstanding balances
+GET {{base}}/groups/{{trip.response.body.$.id}}/balances
+
+### Suggested transfers (also try Simplified)
+GET {{base}}/groups/{{trip.response.body.$.id}}/settlements?mode=Direct
+
+### Record a partial repayment once
+# @name repayment
+POST {{base}}/groups/{{trip.response.body.$.id}}/repayments
+Content-Type: application/json
+
+{
+  "fromId": {{binh.response.body.$.id}},
+  "toId": {{member.response.body.$.id}},
+  "amount": 20,
+  "date": "2026-12-18"
+}
+
+### Read the recorded repayment
+GET {{base}}/groups/{{trip.response.body.$.id}}/repayments/{{repayment.response.body.$.id}}
+
+### Binh's explanation after repayment
+GET {{base}}/groups/{{trip.response.body.$.id}}/members/{{binh.response.body.$.id}}/explanation
+
+### Optional: remove lunch (does not reverse the repayment)
 DELETE {{base}}/groups/{{trip.response.body.$.id}}/events/{{lunch.response.body.$.id}}

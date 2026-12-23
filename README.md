@@ -377,6 +377,17 @@ sent; it does not move money.
 
 ## Automated tests
 
+With Docker running, replay the five-member lunch and taxi example entirely
+through HTTP against temporary PostgreSQL, once per settlement mode:
+
+```powershell
+dotnet test tests\WhoPayWho.Api.Tests --filter "FullyQualifiedName~OutingTests"
+```
+
+The test checks the initial balances and Binh's explanation, records all three
+simplified or four direct payments, then verifies five zero balances and no
+remaining suggestions in the selected mode. No local database setup is needed.
+
 ```
 dotnet test WhoPayWho.slnx
 dotnet test WhoPayWho.slnx --filter "FullyQualifiedName~ShareCalculatorTests"

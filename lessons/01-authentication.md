@@ -2,7 +2,7 @@
 
 **Where we paused** — Registration, sign-in and sign-out work. The account integration test passed and the local development database was migrated.
 
-**The group APIs are still public.** Keep this version local. Milestone 2 will enforce group membership. The remaining milestones cover the group dashboard, add-expense form, settle-up screen, expense-by-expense explanations and end-to-end testing.
+At the end of Milestone 1, group APIs were public. [Milestone 2](02-authorization.md) adds membership checks. The remaining milestones cover the group dashboard, add-expense form, settle-up screen, expense-by-expense explanations and end-to-end testing.
 
 ## Try it again
 

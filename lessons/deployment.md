@@ -85,7 +85,7 @@ Configure port 8080 and /health. Inject ConnectionStrings__Default from a manage
 
 For CD, use Vercel Git integration for the frontend and one protected AWS deployment workflow for the backend. Require CI before merge. Configure GitHub OIDC restricted to the expected repository and environment. Push the tested image to ECR tagged with the commit SHA. Deploy by immutable digest. Run a single approved migration task in the VPC, check its exit code, then roll out the same digest to ECS and verify service stability. Keep the previous task definition for rollback. Use backward-compatible database changes because application rollback does not reverse a migration.
 
-Before any public rollout enforce membership on every group, member, event and settlement route, verify isolation with two accounts and move client-facing routes behind a consistent API prefix. The current design screens beyond login remain disconnected.
+Group routes enforce membership. Before any public rollout verify isolation with two accounts in the deployed environment and move client-facing routes behind a consistent API prefix. Group creation and private invitations are live. Expense and settlement previews still use sample data. Keep the local account-keys volume across container replacements. Protect keys at rest in production and use a shared cache for pending invitations across replicas.
 
 ## Further reading
 

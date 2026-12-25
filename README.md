@@ -38,17 +38,17 @@ Amounts have at most 2 decimal places. When a split doesn't divide evenly, the l
 
 ## Start the local stack
 
-Run `docker compose up -d --build --wait` from this folder and open [WhoPayWho](http://localhost:8080). This applies pending migrations to the local development database. Use `docker compose down` to stop the stack and keep its data. See the [deployment guide](lessons/deployment.md) for isolated tests, hot reload, CI and the Vercel/AWS plan. Keep this stack local while group access is public.
+Run `docker compose up -d --build --wait` from this folder and open [WhoPayWho](http://localhost:8080). This applies pending migrations to the local development database. Use `docker compose down` to stop the stack and keep its data. See the [deployment guide](lessons/deployment.md) for isolated tests, hot reload, CI and the Vercel/AWS plan. Keep this development stack local.
 
 ## Preview the Playful Social screens
 
 From `frontend/`, run `pnpm install --frozen-lockfile` and `pnpm run review`, then open `frontend/dist/review.html` in a browser. This standalone file contains the sample screens and embedded fonts. No API or account is required. Use the screen selector to explore Playful Social with sample data.
 
-For the live account flow, follow the [frontend guide](frontend/README.md). Only account actions use the API. The other screens use the same fictional trip and show no private group data. See the [React authentication lesson](lessons/01-4-react-authentication.md).
+For the live account flow, follow the [frontend guide](frontend/README.md). Choose **Continue as guest**, then **My groups and invitations** to create a group, add a guest spot and issue a private link or QR. The sample screens still use fictional data. Keep guest cookies until you upgrade. See [guest sessions](lessons/02-1-guest-sessions.md), [Google setup](lessons/02-2-google-sign-in.md), [upgrades](lessons/02-3-guest-upgrades.md) and [personal claims](lessons/02-4-membership-claims.md). See the [React authentication lesson](lessons/01-4-react-authentication.md).
 
 ## Build
 
-See the [architecture](docs/architecture.md), [sign-in lesson](lessons/01-authentication.md) and [monorepo lesson](lessons/01-1-monorepo.md). Run the examples from the repository root. Group endpoints are still public during development.
+See the [architecture](docs/architecture.md), [sign-in lesson](lessons/01-authentication.md) and [monorepo lesson](lessons/01-1-monorepo.md). Run the examples from the repository root. See the [group authorisation lesson](lessons/02-authorization.md) for access rules.
 
 Requires the .NET 10 SDK.
 
@@ -363,6 +363,8 @@ The first update logs a failed `__EFMigrationsHistory` query before applying the
 Run `dotnet run --project backend/src/WhoPayWho.Api --launch-profile http` and try
 [the requests](backend/src/WhoPayWho.Api/WhoPayWho.Api.http) in order. Development
 OpenAPI: http://localhost:5267/openapi/v1.json.
+
+Sign in first and retain the session cookies. Fetch a fresh token from GET `/api/auth/csrf` after sign-in and send it as `X-CSRF-TOKEN` on POST and DELETE. The creator automatically joins each new group.
 
 POST a JSON name to `/groups` or `/groups/{groupId}/members`. Follow the
 `Location` header to read the created resource, or GET the collection to list it.

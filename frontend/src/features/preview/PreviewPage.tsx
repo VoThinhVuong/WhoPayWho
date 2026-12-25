@@ -12,6 +12,7 @@ interface LoginProps {
   busy: boolean
   error: string
   sample?: boolean
+  alternatives?: React.ReactNode
 }
 
 function Brand() {
@@ -32,7 +33,7 @@ function Brand() {
   )
 }
 
-function Credentials({ onSubmit, busy, error, sample }: LoginProps) {
+function Credentials({ onSubmit, busy, error, sample, alternatives }: LoginProps) {
   const [register, setRegister] = useState(false)
   const [visible, setVisible] = useState(false)
   const [lastAction, setLastAction] = useState(false)
@@ -107,11 +108,12 @@ function Credentials({ onSubmit, busy, error, sample }: LoginProps) {
           </span>
           {register && <small id={hint + '-password'}>15–128 characters</small>}
         </div>
-        {error && lastAction === register && <p role="alert">{error}</p>}
+        {error && (alternatives || lastAction === register) && <p role="alert">{error}</p>}
         <button className="wp-action" disabled={busy}>
           {busy ? 'Please wait…' : register ? 'Create account' : 'Sign in'} <ArrowRight size={19} />
         </button>
       </form>
+      {alternatives}
       <div className="wp-switch">
         {register ? 'Already have an account?' : 'New to WhoPayWho?'}{' '}
         <button

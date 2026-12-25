@@ -65,3 +65,40 @@
     padding: 8px 1px;
   }
 }
+
+.wpw-options,
+.wpw-options form {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+.wpw-options input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 12px;
+  border: 1.5px solid #25283a;
+  border-radius: 12px;
+  background: white;
+  color: #20242c;
+}
+.wpw-options button {
+  cursor: pointer;
+  background: #fff;
+  color: #20242c;
+  font-weight: 700;
+  padding: 12px;
+  border: 2px solid currentColor;
+  border-radius: 14px;
+}
+.wpw-options summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.wpw-options button:hover {
+  background: #ffdc46;
+}
+.wpw-options button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}

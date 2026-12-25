@@ -27,6 +27,7 @@ it('uses fresh antiforgery tokens for live sign-in and sign-out', async () => {
   const fetch = vi
     .fn()
     .mockResolvedValueOnce(new Response(null, { status: 401 }))
+    .mockResolvedValueOnce(Response.json({ enabled: false }))
     .mockResolvedValueOnce(Response.json({ token: 'before' }))
     .mockResolvedValueOnce(Response.json({ id: 4, name: 'Minh' }))
     .mockResolvedValueOnce(Response.json({ token: 'after' }))
@@ -60,4 +61,42 @@ it('uses fresh antiforgery tokens for live sign-in and sign-out', async () => {
       headers: { 'X-CSRF-TOKEN': 'after' },
     }),
   )
+})
+
+it.each([false, true])('starts the correct Google flow for a guest session = %s', async (guest) => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      guest
+        ? Response.json({ id: 8, name: 'Sam', kind: 'Guest' })
+        : new Response(null, { status: 401 }),
+    )
+    .mockResolvedValueOnce(Response.json({ enabled: true }))
+    .mockResolvedValueOnce(Response.json({ token: 'fresh' }))
+  vi.stubGlobal('fetch', fetch)
+  const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(function (
+    this: HTMLFormElement,
+  ) {
+    expect(this.method).toBe('post')
+    expect(this.getAttribute('action')).toBe(guest ? '/api/auth/google/link' : '/api/auth/google')
+    const fields = new FormData(this)
+    expect(fields.get('__RequestVerificationToken')).toBe('fresh')
+    expect(fields.get('returnUrl')).toBe(guest ? '/' : '/claim')
+  })
+  try {
+    render(
+      <MemoryRouter initialEntries={[guest ? '/' : '/?returnTo=/claim']}>
+        <App />
+      </MemoryRouter>,
+    )
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: guest ? 'Connect Google' : 'Continue with Google',
+      }),
+    )
+    await waitFor(() => expect(submit).toHaveBeenCalledOnce())
+    expect(screen.queryByRole('alert')).toBeNull()
+  } finally {
+    submit.mockRestore()
+  }
 })

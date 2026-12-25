@@ -1,4 +1,4 @@
-export type Account = { id: number; name: string }
+export type Account = { id: number; name: string; kind: 'Guest' | 'Registered' }
 
 export class AccountError extends Error {}
 
@@ -23,7 +23,10 @@ export function currentAccount(signal: AbortSignal): Promise<Account | null> {
 }
 
 // A new cookie identity can invalidate a previous token. Fetch just before each POST.
-async function post(action: string, credentials?: { username: string; password: string }) {
+export async function post(
+  action: string,
+  credentials?: { username: string; password: string } | { name: string },
+) {
   const { token } = await request('csrf')
   return request(action, {
     method: 'POST',
@@ -45,4 +48,28 @@ export function authenticate(
 
 export async function signOut() {
   await post('logout')
+}
+
+export function googleStatus(signal: AbortSignal): Promise<{ enabled: boolean }> {
+  return request('google', { signal })
+}
+
+export async function beginGoogle(link: boolean, returnUrl: string) {
+  const { token } = await request('csrf')
+  const form = document.createElement('form')
+  form.method = 'post'
+  form.action = link ? '/api/auth/google/link' : '/api/auth/google'
+  for (const [name, value] of Object.entries({
+    __RequestVerificationToken: String(token),
+    returnUrl,
+  })) {
+    const input = document.createElement('input')
+    input.type = 'hidden'
+    input.name = name
+    input.value = value
+    form.append(input)
+  }
+  document.body.append(form)
+  form.submit()
+  form.remove()
 }

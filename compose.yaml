@@ -28,7 +28,13 @@ services:
   api:
     image: ${COMPOSE_PROJECT_NAME}-api:local
     build: ./backend
-    environment: *database
+    volumes:
+      - account-keys:/home/app/.aspnet/DataProtection-Keys
+    environment:
+      <<: *database
+      Authentication__Google__ClientId: ${GOOGLE_CLIENT_ID:-}
+      Authentication__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
+      Authentication__Google__CallbackUrl: ${GOOGLE_CALLBACK_URL:-}
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -40,10 +46,11 @@ services:
     depends_on:
       - api
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      test: ["CMD", "wget", "-Y", "off", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
       interval: 3s
       timeout: 3s
       retries: 25
 
 volumes:
   db-data:
+  account-keys:

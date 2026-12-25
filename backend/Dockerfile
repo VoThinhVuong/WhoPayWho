@@ -10,6 +10,7 @@ RUN dotnet publish src/WhoPayWho.Api -c Release --no-restore -o /out -p:UseAppHo
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /out/ .
+RUN mkdir -p /home/app/.aspnet/DataProtection-Keys && chown "$APP_UID" /home/app/.aspnet/DataProtection-Keys
 USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "WhoPayWho.Api.dll"]

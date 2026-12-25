@@ -13,8 +13,12 @@ public class SettlementTests(PostgresFixture postgres) : IClassFixture<PostgresF
     [Fact]
     public async Task Overpayment_reverses_debt_and_is_visible_in_the_explanation()
     {
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+            b.UseSetting("ConnectionStrings:Default", postgres.ConnectionString));
+        using var client = factory.CreateClient();
+        var userId = await client.RegisterAsync("Alice");
         await using var db = postgres.NewContext();
-        var an = new MembershipRow { Name = "An", User = new UserRow { Name = "An" } };
+        var an = new MembershipRow { Name = "An", UserId = userId };
         var binh = new MembershipRow { Name = "Binh", User = new UserRow { Name = "Binh" } };
         var group = new GroupRow { Name = "Dinner", Memberships = [an, binh] };
         db.Groups.Add(group);
@@ -27,9 +31,6 @@ public class SettlementTests(PostgresFixture postgres) : IClassFixture<PostgresF
             Participants = [new() { MembershipId = an.Id }, new() { MembershipId = binh.Id }]
         });
         await db.SaveChangesAsync();
-        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
-            b.UseSetting("ConnectionStrings:Default", postgres.ConnectionString));
-        using var client = factory.CreateClient();
         var url = $"/groups/{group.Id}";
         var request = new CreateRepaymentRequest(binh.Id, an.Id, 25, date);
         foreach (var invalid in new[] { request with { Amount = 0 }, request with { Amount = 1.001m },

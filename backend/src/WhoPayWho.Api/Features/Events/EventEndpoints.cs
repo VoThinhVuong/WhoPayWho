@@ -4,9 +4,9 @@ namespace WhoPayWho.Api.Features.Events;
 
 public static class EventEndpoints
 {
-    public static void MapEvents(this WebApplication app)
+    public static void MapEvents(this RouteGroupBuilder app)
     {
-        var events = app.MapGroup("/groups/{groupId:int}/events");
+        var events = app.MapGroup("/events");
         events.MapPost("", async Task<Results<Created<EventResponse>, NotFound>>
             (int groupId, CreateEventRequest request, IEventService service, CancellationToken ct) =>
         {

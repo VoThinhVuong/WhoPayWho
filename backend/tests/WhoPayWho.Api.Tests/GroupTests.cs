@@ -14,6 +14,7 @@ public class GroupTests(PostgresFixture postgres) : IClassFixture<PostgresFixtur
         await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
             b.UseSetting("ConnectionStrings:Default", postgres.ConnectionString));
         using var client = factory.CreateClient();
+        await client.RegisterAsync("Alice");
         var spec = await client.GetStringAsync("/openapi/v1.json");
         Assert.Contains("/groups/{groupId}/members/{id}", spec);
 
@@ -32,9 +33,9 @@ public class GroupTests(PostgresFixture postgres) : IClassFixture<PostgresFixtur
         Assert.Equal(["Trip", "Dinner"], groups!.Select(g => g.Name));
         Assert.Equal("Simplified", groups![0].Mode);
         var path = $"{trip}/members";
-        Assert.Empty((await client.GetFromJsonAsync<MemberResponse[]>(path))!);
+        Assert.Equal("Alice", Assert.Single((await client.GetFromJsonAsync<MemberResponse[]>(path))!).Name);
         var an = await Create(path, " An ");
-        Assert.Equal("An", Assert.Single((await client.GetFromJsonAsync<MemberResponse[]>(path))!).Name);
+        Assert.Equal(["Alice", "An"], (await client.GetFromJsonAsync<MemberResponse[]>(path))!.Select(m => m.Name));
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(an.Replace(trip, dinner))).StatusCode);
         await Create($"{dinner}/members", "An");
         foreach (var (url, name, expected) in new[]

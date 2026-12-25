@@ -52,9 +52,7 @@ app.MapAuth();
 app.MapGet("/health", () => Results.Ok()).ExcludeFromDescription();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 app.MapGroups();
-app.MapMembers();
-app.MapEvents();
-app.MapSettlements();
+
 app.Run();
 
 public partial class Program { }

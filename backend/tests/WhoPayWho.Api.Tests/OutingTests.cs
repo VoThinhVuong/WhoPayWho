@@ -18,6 +18,7 @@ public class OutingTests(PostgresFixture postgres) : IClassFixture<PostgresFixtu
         await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
             b.UseSetting("ConnectionStrings:Default", postgres.ConnectionString));
         using var client = factory.CreateClient();
+        await client.RegisterAsync(mode);
 
         async Task<T> Create<T>(string path, object body)
         {
@@ -31,7 +32,7 @@ public class OutingTests(PostgresFixture postgres) : IClassFixture<PostgresFixtu
         async Task<int> Join(string name) =>
             (await Create<MemberResponse>($"{url}/members", new { name })).Id;
 
-        var an = await Join("An");
+        var an = Assert.Single((await client.GetFromJsonAsync<MemberResponse[]>($"{url}/members"))!).Id;
         var binh = await Join("Binh");
         var chi = await Join("Chi");
         var dung = await Join("Dung");

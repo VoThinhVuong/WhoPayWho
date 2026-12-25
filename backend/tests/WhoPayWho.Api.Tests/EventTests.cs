@@ -14,6 +14,7 @@ public class EventTests(PostgresFixture postgres) : IClassFixture<PostgresFixtur
         await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
             b.UseSetting("ConnectionStrings:Default", postgres.ConnectionString));
         using var client = factory.CreateClient();
+        await client.RegisterAsync("Alice");
         Assert.Contains("/groups/{groupId}/events/{id}", await client.GetStringAsync("/openapi/v1.json"));
 
         async Task<int> Add(string url, string name)

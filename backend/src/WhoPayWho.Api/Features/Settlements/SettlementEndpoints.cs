@@ -5,9 +5,8 @@ namespace WhoPayWho.Api.Features.Settlements;
 
 public static class SettlementEndpoints
 {
-    public static void MapSettlements(this WebApplication app)
+    public static void MapSettlements(this RouteGroupBuilder groups)
     {
-        var groups = app.MapGroup("/groups/{groupId:int}");
         groups.MapGet("/balances", async Task<Results<Ok<BalanceResponse[]>, NotFound>>
             (int groupId, ISettlementService service, CancellationToken ct) =>
         {

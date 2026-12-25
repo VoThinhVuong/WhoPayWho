@@ -4,9 +4,9 @@ namespace WhoPayWho.Api.Features.Groups;
 
 public static class MemberEndpoints
 {
-    public static void MapMembers(this WebApplication app)
+    public static void MapMembers(this RouteGroupBuilder app)
     {
-        var members = app.MapGroup("/groups/{groupId:int}/members");
+        var members = app.MapGroup("/members");
         members.MapGet("", async Task<Results<Ok<List<MemberResponse>>, NotFound>>
             (int groupId, IGroupService service, CancellationToken ct) =>
                 await service.Members(groupId, ct) is { } list ? TypedResults.Ok(list) : TypedResults.NotFound())

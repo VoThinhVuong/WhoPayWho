@@ -7,21 +7,23 @@ namespace WhoPayWho.Api.Features.Groups;
 
 public sealed class GroupService(AppDbContext db) : IGroupService
 {
-    private IQueryable<GroupResponse> GroupRows => db.Groups.OrderBy(g => g.Id)
-        .Select(g => new GroupResponse(g.Id, g.Name, g.Mode.ToString()));
+    private IQueryable<GroupResponse> GroupRows(int userId, int? id = null) => db.Groups
+        .Where(g => id == null || g.Id == id)
+        .Where(g => g.Memberships.Any(m => m.UserId == userId)).OrderBy(g => g.Id)
+        .Select(g => new GroupResponse(g.Id, g.Name, g.Mode.ToString(), g.CreatorUserId == userId));
 
-    public Task<List<GroupResponse>> Groups(CancellationToken ct) => GroupRows.ToListAsync(ct);
+    public Task<List<GroupResponse>> Groups(int userId, CancellationToken ct) => GroupRows(userId).ToListAsync(ct);
 
-    public Task<GroupResponse?> Group(int id, CancellationToken ct) =>
-        db.Groups.Where(g => g.Id == id)
-            .Select(g => new GroupResponse(g.Id, g.Name, g.Mode.ToString())).SingleOrDefaultAsync(ct);
+    public Task<GroupResponse?> Group(int id, int userId, CancellationToken ct) =>
+        GroupRows(userId, id).SingleOrDefaultAsync(ct);
 
-    public async Task<GroupResponse> CreateGroup(CreateNameRequest request, CancellationToken ct)
+    public async Task<GroupResponse> CreateGroup(CreateNameRequest request, int userId, string name, CancellationToken ct)
     {
-        var group = new GroupRow { Name = Book.RequireName(request.Name) };
+        var group = new GroupRow { CreatorUserId = userId, Name = Book.RequireName(request.Name) };
+        group.Memberships.Add(new MembershipRow { UserId = userId, Name = name });
         db.Groups.Add(group);
         await db.SaveChangesAsync(ct);
-        return new(group.Id, group.Name, group.Mode.ToString());
+        return new(group.Id, group.Name, group.Mode.ToString(), true);
     }
 
     public Task<List<MemberResponse>?> Members(int groupId, CancellationToken ct) =>

@@ -29,3 +29,5 @@ Use vite-plugin-pwa for installation, static assets, offline fallback and update
 
 Implemented in Milestones 2.1 through 2.4 — [Guest accounts, Google sign-in and membership claims](guest-accounts-and-claims.md).
 See the [Milestone 2 implementation plan](milestone-2-implementation.md) for dependencies and release checks.
+
+Next, [Milestone 2.5 — API readiness](milestone-2-5-implementation.md) covers expense selection, transfer previews and the latest settlement snapshot before the full group screens.

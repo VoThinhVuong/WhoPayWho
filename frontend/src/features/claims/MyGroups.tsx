@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { currentAccount } from '../auth/authApi'
 import { call, message } from './claimApi'
+import { createGroup, groups as listGroups } from '../../shared/api'
+import type { components } from '../../shared/contracts'
 import './claims.css'
 
-type Group = { id: number; name: string; isCreator: boolean }
+type Group = components['schemas']['GroupResponse']
 
 export default function MyGroups() {
   const navigate = useNavigate()
@@ -17,7 +19,7 @@ export default function MyGroups() {
     async function load() {
       const account = await currentAccount(controller.signal)
       if (!account) throw new Error('Sign in to see your groups.')
-      const list = await call<Group[]>('/groups')
+      const list = await listGroups()
       if (!controller.signal.aborted) {
         setGuest(account.kind === 'Guest')
         setGroups(list)
@@ -39,7 +41,7 @@ export default function MyGroups() {
         await call('/groups/' + group.id + '/members', 'POST', body)
         navigate('/invites/' + group.id)
       } else {
-        const created = await call<Group>('/groups', 'POST', body)
+        const created = await createGroup(body)
         setGroups((list) => [...(list ?? []), created])
         form.reset()
       }

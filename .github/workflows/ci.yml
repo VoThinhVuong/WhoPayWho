@@ -25,6 +25,10 @@ jobs:
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: pnpm contracts:check
       - run: pnpm run lint
       - run: pnpm test
       - run: pnpm run build

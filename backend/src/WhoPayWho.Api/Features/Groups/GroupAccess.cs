@@ -6,6 +6,9 @@ using WhoPayWho.Api.Data.Entities;
 
 namespace WhoPayWho.Api.Features.Groups;
 
+// Only group metadata and deletion may be used before legacy financial data has been reviewed.
+internal sealed class AllowPendingReview;
+
 internal static class GroupAccess
 {
     internal static Task<GroupRow?> Lock(AppDbContext db, int id, CancellationToken ct) =>
@@ -26,8 +29,8 @@ internal static class GroupAccess
         var access = await db.Groups.Where(g => g.Id == id && g.Memberships.Any(m => m.UserId == userId))
             .Select(g => new { g.RequiresReconciliation }).SingleOrDefaultAsync(ct);
         if (access == null) return Results.NotFound();
-        if (access.RequiresReconciliation)
-            throw new ConflictException("Review legacy currency and opening events with the group owner first.");
+        if (access.RequiresReconciliation && http.GetEndpoint()?.Metadata.GetMetadata<AllowPendingReview>() == null)
+            throw new ConflictException("Review legacy currency and opening events with the group owner first.", "reconciliation_required");
 
         var changed = false;
         void OnSaved(object? sender, SavedChangesEventArgs args) => changed |= args.EntitiesSavedCount > 0;
@@ -37,7 +40,7 @@ internal static class GroupAccess
         finally { db.SavedChanges -= OnSaved; }
         var status = result is INestedHttpResult nested ? nested.Result : result;
         if (status is IStatusCodeHttpResult { StatusCode: >= 400 }) return result;
-        if (changed && group != null)
+        if (changed && group != null && db.Entry(group).State != EntityState.Detached)
         {
             group.CalculationVersion++;
             await db.SaveChangesAsync(ct);

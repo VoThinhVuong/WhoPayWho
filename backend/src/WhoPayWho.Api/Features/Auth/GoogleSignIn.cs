@@ -73,7 +73,9 @@ public static class GoogleSignIn
         endpoints.MapPost("/link", (HttpContext http, IAntiforgery csrf) => StartAsync(http, csrf, link: true));
     }
 
-    private static string Destination(string? value) => value == "/claim" ? "/claim" : "/";
+    private static string Destination(string? value) => value is "/claim" or "/account" ||
+        value != null && System.Text.RegularExpressions.Regex.IsMatch(value, @"\A/g/[1-9][0-9]{0,9}(/settings|/members)?\z")
+            ? value : "/";
     private static string Error(string? destination, string code) => $"{Destination(destination)}?googleError={code}";
 
     private static async Task<IResult> StartAsync(HttpContext http, IAntiforgery csrf, bool link)

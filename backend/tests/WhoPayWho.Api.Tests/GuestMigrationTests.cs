@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Testcontainers.PostgreSql;
 using WhoPayWho.Api.Data;
 using WhoPayWho.Api.Data.Entities;
@@ -59,5 +60,13 @@ public class GuestMigrationTests
         Assert.False(original.IsAccountedFor);
         Assert.Equal(12.34m, original.Total);
         Assert.Equal([(40, 10), (50, 20)], group.Memberships.OrderBy(m => m.Id).Select(m => (m.Id, m.UserId)));
+
+        // Recreating the old index must fail safely if two groups now share a name.
+        db.Groups.Add(new GroupRow { Name = group.Name });
+        await db.SaveChangesAsync();
+        var error = await Assert.ThrowsAsync<PostgresException>(() =>
+            db.Database.MigrateAsync("20261225122050_SettlementSnapshots"));
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, error.SqlState);
+        Assert.Equal(2, await db.Groups.CountAsync());
     }
 }

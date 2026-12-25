@@ -46,8 +46,46 @@ internal static class Management
 
     internal static void MapManagement(this RouteGroupBuilder member)
     {
+        member.MapGet("/deletion-preview", PreviewDeletion).WithMetadata(new AllowPendingReview())
+            .Produces<DeletionPreview>().ProducesProblem(403);
+        member.MapDelete("", Delete).WithMetadata(new AllowPendingReview())
+            .Produces(204).ProducesProblem(400).ProducesProblem(403).ProducesProblem(409);
         member.MapPatch("", Update).Produces<GroupResponse>().ProducesProblem(403).ProducesProblem(409);
         member.MapDelete("/members/{id:int}", Remove).Produces(204).ProducesProblem(403).ProducesProblem(409);
+    }
+
+    private static string ReviewVersion(int id, long version) => $"{id}:{version}";
+
+    private static async Task<IResult> PreviewDeletion(int groupId, ClaimsPrincipal user,
+        AppDbContext db, CancellationToken ct)
+    {
+        var group = await db.Groups.Where(g => g.Id == groupId)
+            .Select(g => new
+            {
+                g.Name, g.CreatorUserId, g.CalculationVersion, Snapshot = g.LatestSettlement != null,
+                Members = g.Memberships.Count, Events = g.Events.Count, Repayments = g.Settlements.Count,
+                Invitations = db.MembershipClaims.Count(c => g.Memberships.Any(m => m.Id == c.MembershipId))
+            }).SingleAsync(ct);
+        if (group.CreatorUserId != UserId(user)) return Results.Problem(statusCode: 403);
+        return Results.Ok(new DeletionPreview(groupId, group.Name, group.Members, group.Events,
+            group.Invitations, group.Snapshot, group.Repayments, ReviewVersion(groupId, group.CalculationVersion)));
+    }
+
+    private static async Task<IResult> Delete(int groupId, [Microsoft.AspNetCore.Mvc.FromBody] DeleteGroupRequest input,
+        ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
+    {
+        var group = await db.Groups.SingleAsync(g => g.Id == groupId, ct);
+        if (group.CreatorUserId != UserId(user)) return Results.Problem(statusCode: 403);
+        if (input.ReviewVersion != ReviewVersion(groupId, group.CalculationVersion))
+            throw new ConflictException("The group changed. Review deletion again.", "stale_review");
+        if (!string.Equals(input.ConfirmationName, group.Name, StringComparison.Ordinal))
+            return Results.Problem(statusCode: 400, detail: "Enter the exact group name.",
+                extensions: new Dictionary<string, object?> { ["code"] = "confirmation_mismatch" });
+        // PostgreSQL cascades from this group to financial rows, memberships and their invitations.
+        // Users are principals of memberships and survive deletion.
+        db.Groups.Remove(group);
+        await db.SaveChangesAsync(ct);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> Update(int groupId, UpdateGroupRequest input, ClaimsPrincipal user,
@@ -61,7 +99,7 @@ internal static class Management
         {
             var currency = GroupService.ParseCurrency(input.Currency);
             if (group.CurrencyLockedAt != null && group.Currency != currency)
-                throw new ConflictException("Currency is locked after the first event.");
+                throw new ConflictException("Currency is locked after the first event.", "currency_locked");
             group.Currency = currency;
         }
         await db.SaveChangesAsync(ct);
@@ -69,20 +107,15 @@ internal static class Management
     }
 
     private static async Task<IResult> Remove(int groupId, int id, ClaimsPrincipal user,
-        AppDbContext db, CancellationToken ct)
+        AppDbContext db, IGroupService service, CancellationToken ct)
     {
         var group = await db.Groups.SingleAsync(g => g.Id == groupId, ct);
         if (group.CreatorUserId != UserId(user)) return Results.Problem(statusCode: 403);
-        var member = await db.Memberships.Include(m => m.User)
+        var member = await db.Memberships
             .SingleOrDefaultAsync(m => m.Id == id && m.GroupId == groupId, ct);
         if (member == null) return Results.NotFound();
-        if (member.User.Kind != "Placeholder" || member.FirstFinancialUseAt != null ||
-            SettlementService.ContainsMember(group.LatestSettlement, id) ||
-            await db.EventPayments.AnyAsync(p => p.MembershipId == id, ct) ||
-            await db.EventParticipants.AnyAsync(p => p.MembershipId == id || p.CoveredById == id, ct) ||
-            await db.EventItems.AnyAsync(i => i.MembershipId == id, ct) ||
-            await db.Settlements.AnyAsync(s => s.FromMembershipId == id || s.ToMembershipId == id, ct))
-            throw new ConflictException("Only unclaimed spots without financial history can be removed.");
+        if (!(await service.Members(groupId, UserId(user), ct, id)).Single().CanRemove)
+            throw new ConflictException("Only unclaimed spots without financial history can be removed.", "member_protected");
         // Membership claims cascade on delete. Claim redemption takes the same group lock.
         db.Memberships.Remove(member);
         await db.SaveChangesAsync(ct);

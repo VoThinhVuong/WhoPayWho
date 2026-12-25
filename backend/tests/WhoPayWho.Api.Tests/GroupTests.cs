@@ -38,9 +38,9 @@ public class GroupTests(PostgresFixture postgres) : IClassFixture<PostgresFixtur
         Assert.Equal(["Alice", "An"], (await client.GetFromJsonAsync<MemberResponse[]>(path))!.Select(m => m.Name));
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(an.Replace(trip, dinner))).StatusCode);
         await Create($"{dinner}/members", "An");
+        Assert.NotEqual(trip, await Create("/groups", "Trip"));
         foreach (var (url, name, expected) in new[]
         {
-            ("/groups", "trip", HttpStatusCode.Conflict),
             (path, "AN", HttpStatusCode.Conflict),
             (path, " ", HttpStatusCode.BadRequest),
             ("/groups", "", HttpStatusCode.BadRequest),

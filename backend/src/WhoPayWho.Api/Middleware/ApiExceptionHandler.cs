@@ -9,21 +9,21 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : I
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken ct)
     {
-        var (status, detail) = exception switch
+        var (status, detail, code) = exception switch
         {
-            ConflictException error => (409, error.Message),
-            DomainException error => (400, error.Message),
-            DbUpdateException { InnerException: PostgresException
-                { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ix_groups_name" } }
-                => (409, "A group with that name already exists."),
+            ConflictException error => (409, error.Message, error.Code),
+            DomainException error => (400, error.Message, "invalid_input"),
             DbUpdateException { InnerException: PostgresException
                 { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ix_memberships_group_id_name" } }
-                => (409, "That name is already taken in this group."),
-            _ => (0, "")
+                => (409, "That name is already taken in this group.", "duplicate_member"),
+            _ => (0, "", "")
         };
         if (status == 0) return false;
         logger.LogInformation("Request rejected: {Status} {Detail}", status, detail);
-        await TypedResults.Problem(detail: detail, statusCode: status).ExecuteAsync(context);
+        context.Response.Headers.CacheControl = "no-store";
+        var extensions = new Dictionary<string, object?> { ["code"] = code };
+        if (exception is ConflictException { Indices: { } indices }) extensions["indices"] = indices;
+        await TypedResults.Problem(detail: detail, statusCode: status, extensions: extensions).ExecuteAsync(context);
         return true;
     }
 }

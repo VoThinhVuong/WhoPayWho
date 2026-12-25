@@ -97,7 +97,7 @@ public class DashboardTests(PostgresFixture postgres) : IClassFixture<PostgresFi
     }
 
     private record Invitation(string Token);
-    private record Pending(int ClaimId);
+    private record Pending(int ClaimId, string ReviewVersion);
 
     [Fact]
     public async Task Claimed_member_keeps_identity_and_history_without_gaining_management_rights()
@@ -114,7 +114,7 @@ public class DashboardTests(PostgresFixture postgres) : IClassFixture<PostgresFi
         var invite = await Read<Invitation>(await owner.PostAsync($"{path}/claims/{spot}", null));
         (await member.PostAsJsonAsync("/api/claims/pending", invite)).EnsureSuccessStatusCode();
         var pending = await Read<Pending>(await member.GetAsync("/api/claims/pending"));
-        (await member.PostAsJsonAsync("/api/claims/confirm", new { pending.ClaimId, accountId })).EnsureSuccessStatusCode();
+        (await member.PostAsJsonAsync("/api/claims/confirm", new { pending.ClaimId, pending.ReviewVersion, accountId })).EnsureSuccessStatusCode();
         var detail = await Read<GroupResponse>(await member.GetAsync(path));
         Assert.Equal(spot, detail.MyMembershipId);
         Assert.False(detail.IsCreator);
@@ -151,6 +151,6 @@ public class DashboardTests(PostgresFixture postgres) : IClassFixture<PostgresFi
             Assert.Equal(HttpStatusCode.Conflict, (await owner.DeleteAsync($"{path}/members/{id}")).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await owner.PatchAsJsonAsync(path, new { currency = "VND" })).StatusCode);
         var renamed = await Read<GroupResponse>(await owner.PatchAsJsonAsync(path, new { name = "Finished" }));
-        Assert.Equal(update with { Name = "Finished" }, renamed);
+        Assert.Equal(update with { Name = "Finished", CurrencyLocked = true }, renamed);
     }
 }

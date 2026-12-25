@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using WhoPayWho.Api.Data;
 using WhoPayWho.Api.Data.Entities;
+using WhoPayWho.Api.Features.Settlements;
 using WhoPayWho.Core;
 
 namespace WhoPayWho.Api.Features.Groups;
@@ -12,7 +13,7 @@ public sealed class GroupService(AppDbContext db) : IGroupService
         .Where(g => g.Memberships.Any(m => m.UserId == userId)).OrderBy(g => g.Id)
         .Select(g => new GroupResponse(g.Id, g.Name, g.Mode.ToString(), g.CreatorUserId == userId,
             g.Memberships.Single(m => m.UserId == userId).Id,
-            g.RequiresReconciliation ? null : g.Currency.ToString(), g.RequiresReconciliation));
+            g.RequiresReconciliation ? null : g.Currency.ToString(), g.RequiresReconciliation, g.CurrencyLockedAt != null));
 
     public Task<List<GroupResponse>> Groups(int userId, CancellationToken ct) => GroupRows(userId).ToListAsync(ct);
 
@@ -29,29 +30,87 @@ public sealed class GroupService(AppDbContext db) : IGroupService
     public async Task<GroupResponse> CreateGroup(CreateGroupRequest request, int userId, string name, CancellationToken ct)
     {
         var group = new GroupRow { Currency = ParseCurrency(request.Currency), CreatorUserId = userId, Name = Book.RequireName(request.Name) };
-        group.Memberships.Add(new MembershipRow { UserId = userId, Name = name });
+        var creator = new MembershipRow { UserId = userId, Name = name };
+        group.Memberships.Add(creator);
+        var names = await ValidateNames(request.MemberNames ?? [], ct, creatorName: name);
+        group.Memberships.AddRange(names.Select(Placeholder));
         db.Groups.Add(group);
+        // One SaveChanges inserts the entire graph atomically, including the new placeholder users.
         await db.SaveChangesAsync(ct);
-        return new(group.Id, group.Name, group.Mode.ToString(), true, group.Memberships.Single().Id, group.Currency.ToString(), false);
+        return new(group.Id, group.Name, group.Mode.ToString(), true, creator.Id, group.Currency.ToString(), false, false);
     }
 
-    public Task<List<MemberResponse>?> Members(int groupId, CancellationToken ct) =>
-        db.Groups.Where(g => g.Id == groupId)
-            .Select(g => g.Memberships.OrderBy(m => m.Id)
-                .Select(m => new MemberResponse(m.Id, m.Name)).ToList())
-            .SingleOrDefaultAsync(ct);
+    private static MembershipRow Placeholder(string name) =>
+        new() { Name = name, User = new UserRow { Name = name } };
 
-    public Task<MemberResponse?> Member(int groupId, int id, CancellationToken ct) =>
-        db.Memberships.Where(m => m.GroupId == groupId && m.Id == id)
-            .Select(m => new MemberResponse(m.Id, m.Name)).SingleOrDefaultAsync(ct);
-
-    public async Task<MemberResponse?> AddMember(int groupId, CreateNameRequest request, CancellationToken ct)
+    // Use the same ICU collation as the unique index, even for names in a not-yet-saved group.
+    // WITH ORDINALITY keeps input indices stable when the caller included blank entries.
+    private async Task<string[]> ValidateNames(string[]? input, CancellationToken ct, int groupId = 0,
+        string creatorName = "", int excludeId = 0)
     {
-        var name = Book.RequireName(request.Name);
-        if (!await db.Groups.AnyAsync(g => g.Id == groupId, ct)) return null;
-        var member = new MembershipRow { GroupId = groupId, Name = name, User = new UserRow { Name = name } };
-        db.Memberships.Add(member);
+        var names = (input ?? []).Select(n => n?.Trim() ?? "").ToArray();
+        if (names.Length == 0) return [];
+        var duplicates = await db.Database.SqlQuery<int>($"""
+            WITH entries AS (
+                SELECT value COLLATE ignore_case AS name, (ord - 1)::int AS idx,
+                    row_number() OVER (PARTITION BY value COLLATE ignore_case ORDER BY ord) AS occurrence
+                FROM unnest({names}::text[]) WITH ORDINALITY AS n(value, ord)
+                WHERE value <> ''
+            )
+            SELECT idx AS "Value" FROM entries e
+            WHERE occurrence > 1 OR name = {creatorName}
+               OR EXISTS (SELECT FROM memberships m WHERE m.group_id = {groupId}
+                   AND m.id <> {excludeId} AND m.name = e.name)
+            ORDER BY idx
+            """).ToArrayAsync(ct);
+        if (duplicates.Length > 0)
+            throw new ConflictException("That name is already taken in this group.", "duplicate_member", duplicates);
+        return names.Where(n => n.Length != 0).ToArray();
+    }
+
+    public async Task<List<MemberResponse>> Members(int groupId, int userId, CancellationToken ct, int? id = null)
+    {
+        var group = await db.Groups.Where(g => g.Id == groupId)
+            .Select(g => new { g.CreatorUserId, g.LatestSettlement }).SingleAsync(ct);
+        var leader = group.CreatorUserId == userId;
+        var frozen = leader ? SettlementService.SnapshotMembers(group.LatestSettlement) : [];
+        var members = await db.Memberships.Where(m => m.GroupId == groupId && (id == null || m.Id == id))
+            .OrderBy(m => m.Id).Select(m => new
+            {
+                m.Id, m.Name, m.UserId, Placeholder = m.User.Kind == "Placeholder",
+                Used = leader && (m.FirstFinancialUseAt != null ||
+                    db.EventPayments.Any(p => p.MembershipId == m.Id) ||
+                    db.EventParticipants.Any(p => p.MembershipId == m.Id || p.CoveredById == m.Id) ||
+                    db.EventItems.Any(i => i.MembershipId == m.Id) ||
+                    db.Settlements.Any(s => s.FromMembershipId == m.Id || s.ToMembershipId == m.Id))
+            }).ToListAsync(ct);
+        return members.Select(m => new MemberResponse(m.Id, m.Name, m.Placeholder, m.UserId == group.CreatorUserId,
+            m.UserId == userId || leader && m.Placeholder,
+            leader && m.Placeholder && !m.Used && !frozen.Contains(m.Id))).ToList();
+    }
+
+    public async Task<MemberResponse[]> AddMembers(int groupId, int userId, string[] names, CancellationToken ct)
+    {
+        var requested = await ValidateNames(names, ct, groupId);
+        if (requested.Length == 0) throw new DomainException("Name is required.");
+        var group = await db.Groups.SingleAsync(g => g.Id == groupId, ct);
+        var members = requested.Select(Placeholder).ToList();
+        group.Memberships.AddRange(members);
         await db.SaveChangesAsync(ct);
-        return new(member.Id, name);
+        var creator = group.CreatorUserId == userId;
+        return [.. members.Select(m => new MemberResponse(m.Id, m.Name, true, false, creator, creator))];
+    }
+
+    public async Task<MemberResponse?> Rename(int groupId, int userId, int id, CreateNameRequest request, CancellationToken ct)
+    {
+        var member = await db.Memberships.SingleOrDefaultAsync(m => m.GroupId == groupId && m.Id == id, ct);
+        if (member == null) return null;
+        var current = (await Members(groupId, userId, ct, id)).Single();
+        if (!current.CanRename) return current;
+        var name = Book.RequireName(request.Name);
+        await ValidateNames([name], ct, groupId, excludeId: id);
+        member.Name = name;
+        await db.SaveChangesAsync(ct);
+        return current with { Name = name };
     }
 }

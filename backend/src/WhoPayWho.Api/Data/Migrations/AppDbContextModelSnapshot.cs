@@ -273,10 +273,6 @@ namespace WhoPayWho.Api.Data.Migrations
                     b.HasIndex("CreatorUserId")
                         .HasDatabaseName("ix_groups_creator_user_id");
 
-                    b.HasIndex("Name")
-                        .IsUnique()
-                        .HasDatabaseName("ix_groups_name");
-
                     b.ToTable("groups", (string)null);
                 });
 

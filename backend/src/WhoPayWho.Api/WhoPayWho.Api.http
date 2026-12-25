@@ -10,7 +10,7 @@ POST {{base}}/groups
 X-CSRF-TOKEN: {{csrf.response.body.$.token}}
 Content-Type: application/json
 
-{"name":"Trip"}
+{"name":"Trip","memberNames":["Lan","Duy"]}
 
 ### List groups
 GET {{base}}/groups
@@ -32,12 +32,33 @@ GET {{base}}/groups/{{trip.response.body.$.id}}/members
 ### Read the member
 GET {{base}}/groups/{{trip.response.body.$.id}}/members/{{member.response.body.$.id}}
 
-### Duplicate name (409)
+### Duplicate group names are allowed (201)
 POST {{base}}/groups
 X-CSRF-TOKEN: {{csrf.response.body.$.token}}
 Content-Type: application/json
 
 {"name":"trip"}
+
+### Batch add (201)
+POST {{base}}/groups/{{trip.response.body.$.id}}/members/batch
+X-CSRF-TOKEN: {{csrf.response.body.$.token}}
+Content-Type: application/json
+
+{"names":["Chi","Minh"]}
+
+### Duplicate member (409), no partial additions
+POST {{base}}/groups/{{trip.response.body.$.id}}/members/batch
+X-CSRF-TOKEN: {{csrf.response.body.$.token}}
+Content-Type: application/json
+
+{"names":["Mai","an"]}
+
+### Rename an unclaimed spot
+PATCH {{base}}/groups/{{trip.response.body.$.id}}/members/{{member.response.body.$.id}}
+X-CSRF-TOKEN: {{csrf.response.body.$.token}}
+Content-Type: application/json
+
+{"name":"Anh"}
 
 ### Missing group (404)
 GET {{base}}/groups/0
@@ -90,3 +111,6 @@ GET {{base}}/groups/{{trip.response.body.$.id}}/settlements/latest
 
 ### Active balances across joined groups
 GET {{base}}/api/dashboard
+
+### Review permanent deletion impact without changing any rows
+GET {{base}}/groups/{{trip.response.body.$.id}}/deletion-preview

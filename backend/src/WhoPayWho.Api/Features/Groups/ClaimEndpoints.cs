@@ -69,13 +69,14 @@ public static class ClaimEndpoints
             http.Response.Headers.CacheControl = "no-store";
             if (!HttpMethods.IsGet(http.Request.Method) &&
                 !await http.RequestServices.GetRequiredService<IAntiforgery>().IsRequestValidAsync(http))
-                return Results.Problem(statusCode: 400, detail: "Refresh this page and try again.");
+                return Results.Problem(statusCode: 400, detail: "Refresh this page and try again.",
+                    extensions: new Dictionary<string, object?> { ["code"] = "csrf" });
             return await next(invocation);
         });
 
         claims.MapPost("/pending", Begin);
-        claims.MapGet("/pending", Preview);
-        claims.MapPost("/confirm", Confirm).RequireAuthorization();
+        claims.MapGet("/pending", Preview).Produces<ClaimPreview>().ProducesProblem(404);
+        claims.MapPost("/confirm", Confirm).RequireAuthorization().Produces<ClaimResult>().ProducesProblem(404).ProducesProblem(409);
     }
 
     // All mutations lock the group before this membership, including concurrent reissues and redemptions.
@@ -91,10 +92,14 @@ public static class ClaimEndpoints
             return Results.NotFound();
 
         var now = DateTime.UtcNow;
-        await db.MembershipClaims.Where(c => c.MembershipId == memberId && c.ConsumedAt == null && c.RevokedAt == null)
+        var revoked = await db.MembershipClaims.Where(c => c.MembershipId == memberId && c.ConsumedAt == null && c.RevokedAt == null)
             .ExecuteUpdateAsync(set => set.SetProperty(c => c.RevokedAt, now), ct);
         if (revoke)
         {
+            // ExecuteUpdate bypasses the endpoint filter's SavedChanges hook.
+            if (revoked > 0)
+                await db.Groups.Where(g => g.Id == groupId)
+                    .ExecuteUpdateAsync(set => set.SetProperty(g => g.CalculationVersion, g => g.CalculationVersion + 1), ct);
             return Results.NoContent();
         }
 
@@ -110,8 +115,13 @@ public static class ClaimEndpoints
     }
 
     public sealed record StartClaim(string? Token);
-    public sealed record ConfirmClaim(int ClaimId, int AccountId);
-    private sealed record Spot(int ClaimId, int GroupId, int MemberId, string GroupName, string MemberName);
+    public sealed record ConfirmClaim(int ClaimId, int AccountId, string ReviewVersion);
+    public sealed record ClaimPreview(int ClaimId, string MemberName, string GroupName, string ReviewVersion);
+    public sealed record ClaimResult(int GroupId, int MemberId);
+    private sealed record Spot(int ClaimId, int GroupId, int MemberId, string GroupName, string MemberName)
+    {
+        public string ReviewVersion => Hash($"{ClaimId}:{GroupName.Length}:{GroupName}{MemberName}");
+    }
 
     private static Task<Spot?> FindSpot(string digest, AppDbContext db, CancellationToken ct) =>
         (from c in db.MembershipClaims
@@ -151,14 +161,15 @@ public static class ClaimEndpoints
     {
         var spot = await Pending(http, db, cache, ct);
         if (spot == null) return Invalid();
-        return Results.Ok(new { spot.ClaimId, spot.MemberName, spot.GroupName });
+        return Results.Ok(new ClaimPreview(spot.ClaimId, spot.MemberName, spot.GroupName, spot.ReviewVersion));
     }
 
     private static async Task<IResult> Confirm(ConfirmClaim input, HttpContext http, AppDbContext db,
         IDistributedCache cache, CancellationToken ct)
     {
         var userId = UserId(http.User);
-        if (input.AccountId != userId) return Results.Problem(statusCode: 409, detail: "Your account changed. Refresh to confirm.");
+        if (input.AccountId != userId) return Results.Problem(statusCode: 409, detail: "Your account changed. Refresh to confirm.",
+            extensions: new Dictionary<string, object?> { ["code"] = "account_changed" });
         var spot = await Pending(http, db, cache, ct);
         if (spot == null || spot.ClaimId != input.ClaimId) return Invalid();
 
@@ -166,7 +177,11 @@ public static class ClaimEndpoints
         var group = await GroupAccess.Lock(db, spot.GroupId, ct);
         if (group == null) return Invalid();
         var member = await LockMember(db, spot.MemberId, spot.GroupId, ct);
-        if (member == null || await Pending(http, db, cache, ct) != spot) return Invalid();
+        var current = await Pending(http, db, cache, ct);
+        if (member == null || current == null || current.ClaimId != input.ClaimId || current.MemberId != member.Id)
+            return Invalid();
+        if (current.ReviewVersion != input.ReviewVersion)
+            throw new ConflictException("The name changed. Review the invitation again.", "claim_changed");
         if (await db.Memberships.AnyAsync(m => m.GroupId == member.GroupId && m.UserId == userId, ct))
             return Duplicate();
 
@@ -187,13 +202,15 @@ public static class ClaimEndpoints
         }
         await cache.RemoveAsync(CacheKey(http.Request.Cookies[Cookie]!), ct);
         http.Response.Cookies.Delete(Cookie, new CookieOptions { Path = CookiePath });
-        return Results.Ok(new { spot.GroupId, spot.MemberId });
+        return Results.Ok(new ClaimResult(spot.GroupId, spot.MemberId));
     }
 
     private static IResult Invalid() => Results.Problem(statusCode: 404,
-        detail: "This invitation is unavailable. Reopen your private link or ask the creator for a new one.");
+        detail: "This invitation is unavailable. Reopen your private link or ask the creator for a new one.",
+        extensions: new Dictionary<string, object?> { ["code"] = "claim_unavailable" });
     private static IResult Duplicate() => Results.Problem(statusCode: 409,
-        detail: "You already have a spot in this group. No changes were made.");
+        detail: "You already have a spot in this group. No changes were made.",
+        extensions: new Dictionary<string, object?> { ["code"] = "already_member" });
     private static string NewToken() => WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     private static string CacheKey(string handle) => "wpw:claim:" + Hash(handle);

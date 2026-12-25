@@ -65,7 +65,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             group.Property(g => g.LatestSettlement).HasColumnType("jsonb");
             group.Property(g => g.Name).UseCollation(IgnoreCase);
-            group.HasIndex(g => g.Name).IsUnique();
             // Explicit, because EF would expect "GroupRowId" and silently add that as a second column.
             group.HasMany(g => g.Memberships).WithOne().HasForeignKey(m => m.GroupId);
             group.HasMany(g => g.Events).WithOne().HasForeignKey(e => e.GroupId);

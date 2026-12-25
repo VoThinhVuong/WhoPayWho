@@ -13,7 +13,7 @@ public class ClaimTests(PostgresFixture postgres) : IClassFixture<PostgresFixtur
     private const string Pending = "/api/claims/pending";
     private const string Confirm = "/api/claims/confirm";
     private record Invitation(string Token);
-    private record Preview(int ClaimId, string MemberName);
+    private record Preview(int ClaimId, string MemberName, string ReviewVersion);
 
     private WebApplicationFactory<Program> CreateApp() =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
@@ -65,11 +65,11 @@ public class ClaimTests(PostgresFixture postgres) : IClassFixture<PostgresFixtur
         Assert.Equal(HttpStatusCode.NotFound, (await claimant.GetAsync(details)).StatusCode);
         (await creator.PostAsJsonAsync(Pending, invite)).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Conflict, (await creator.PostAsJsonAsync(Confirm,
-            new { spot.ClaimId, accountId = creatorId })).StatusCode);
+            new { spot.ClaimId, spot.ReviewVersion, accountId = creatorId })).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await claimant.PostAsJsonAsync(Confirm,
-            new { spot.ClaimId, accountId = creatorId })).StatusCode);
+            new { spot.ClaimId, spot.ReviewVersion, accountId = creatorId })).StatusCode);
 
-        (await claimant.PostAsJsonAsync(Confirm, new { spot.ClaimId, accountId })).EnsureSuccessStatusCode();
+        (await claimant.PostAsJsonAsync(Confirm, new { spot.ClaimId, spot.ReviewVersion, accountId })).EnsureSuccessStatusCode();
         Assert.Equal(before, await claimant.GetStringAsync(details));
         Assert.Equal(HttpStatusCode.NotFound, (await claimant.PostAsJsonAsync(Pending, invite)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await creator.PostAsync($"{path}/claims/{bob.Id}", null)).StatusCode);
@@ -121,8 +121,8 @@ public class ClaimTests(PostgresFixture postgres) : IClassFixture<PostgresFixtur
         (await first.PostAsJsonAsync(Pending, invite)).EnsureSuccessStatusCode();
         (await second.PostAsJsonAsync(Pending, invite)).EnsureSuccessStatusCode();
         var preview = (await first.GetFromJsonAsync<Preview>(Pending))!;
-        var results = await Task.WhenAll(first.PostAsJsonAsync(Confirm, new { preview.ClaimId, accountId = a }),
-            second.PostAsJsonAsync(Confirm, new { preview.ClaimId, accountId = b }));
+        var results = await Task.WhenAll(first.PostAsJsonAsync(Confirm, new { preview.ClaimId, preview.ReviewVersion, accountId = a }),
+            second.PostAsJsonAsync(Confirm, new { preview.ClaimId, preview.ReviewVersion, accountId = b }));
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.NotFound], results.Select(r => r.StatusCode).Order());
         await using var db = postgres.NewContext();
         var claim = await db.MembershipClaims.SingleAsync(c => c.Id == preview.ClaimId);

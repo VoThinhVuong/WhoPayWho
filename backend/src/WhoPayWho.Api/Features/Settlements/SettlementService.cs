@@ -90,6 +90,6 @@ public sealed class SettlementService(AppDbContext db) : ISettlementService
     private static SettlementSnapshot? ReadSnapshot(string? json) =>
         json is null ? null : JsonSerializer.Deserialize<SettlementSnapshot>(json, SnapshotJson);
 
-    public static bool ContainsMember(string? latestSettlement, int memberId) =>
-        ReadSnapshot(latestSettlement)?.Explanations.Any(e => e.Member.Id == memberId) == true;
+    internal static HashSet<int> SnapshotMembers(string? latestSettlement) =>
+        ReadSnapshot(latestSettlement)?.Explanations.Select(e => e.Member.Id).ToHashSet() ?? [];
 }

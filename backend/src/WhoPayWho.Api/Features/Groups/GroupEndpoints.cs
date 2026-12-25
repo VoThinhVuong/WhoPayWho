@@ -19,7 +19,8 @@ public static class GroupEndpoints
             http.Response.Headers.CacheControl = "no-store";
             if (!HttpMethods.IsGet(http.Request.Method) &&
                 !await http.RequestServices.GetRequiredService<IAntiforgery>().IsRequestValidAsync(http))
-                return Results.Problem(statusCode: 400, detail: "Refresh the page and try again.");
+                return Results.Problem(statusCode: 400, detail: "Refresh the page and try again.",
+                    extensions: new Dictionary<string, object?> { ["code"] = "csrf" });
             return await next(invocation);
         });
 
@@ -38,13 +39,13 @@ public static class GroupEndpoints
         member.MapGet("", async Task<Results<Ok<GroupResponse>, NotFound>>
             (int groupId, ClaimsPrincipal user, IGroupService service, CancellationToken ct) =>
                 await service.Group(groupId, UserId(user), ct) is { } group ? TypedResults.Ok(group) : TypedResults.NotFound())
-            .WithSummary("Get one group and its settlement mode.");
+            .WithMetadata(new AllowPendingReview()).WithSummary("Get one group and its settlement mode.");
 
         groups.MapPost("", async (ClaimsPrincipal user, CreateGroupRequest request, IGroupService service, CancellationToken ct) =>
         {
             var group = await service.CreateGroup(request, UserId(user), user.Identity!.Name!, ct);
             return TypedResults.Created($"/groups/{group.Id}", group);
-        }).WithSummary("Create a group with a unique name.").ProducesProblem(400).ProducesProblem(409);
+        }).WithSummary("Create a group and optional initial members.").ProducesProblem(400).ProducesProblem(409);
     }
 
     private static int UserId(ClaimsPrincipal user) => int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);

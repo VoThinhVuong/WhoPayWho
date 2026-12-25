@@ -1,0 +1,201 @@
+﻿using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
+using Npgsql;
+using WhoPayWho.Api.Data;
+using WhoPayWho.Api.Data.Entities;
+
+namespace WhoPayWho.Api.Features.Groups;
+
+public static class ClaimEndpoints
+{
+    private const string Policy = "membership-claims";
+    private const string Cookie = "wpw.pending";
+    private const string CookiePath = "/api/claims";
+    private static readonly TimeSpan PendingLifetime = TimeSpan.FromMinutes(15);
+
+    public static void AddClaimServices(this IServiceCollection services)
+    {
+        services.AddDistributedMemoryCache();
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddPolicy(Policy, context => RateLimitPartition.GetFixedWindowLimiter(
+                context.User.FindFirstValue(ClaimTypes.NameIdentifier) ??
+                context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
+        });
+    }
+
+    // Mounted inside the authenticated group with its existing membership and CSRF filters.
+    public static void MapMemberClaims(this RouteGroupBuilder group)
+    {
+        var claims = group.MapGroup("/claims").RequireRateLimiting(Policy);
+        claims.AddEndpointFilter(async (invocation, next) =>
+        {
+            var http = invocation.HttpContext;
+            var db = http.RequestServices.GetRequiredService<AppDbContext>();
+            var groupId = int.Parse(http.Request.RouteValues["groupId"]!.ToString()!);
+            var userId = UserId(http.User);
+            if (!await db.Groups.AnyAsync(g => g.Id == groupId && g.CreatorUserId == userId, http.RequestAborted))
+                return Results.NotFound();
+            return await next(invocation);
+        });
+        claims.MapGet("", (int groupId, AppDbContext db, CancellationToken ct) =>
+            db.Memberships.Where(m => m.GroupId == groupId && m.User.Kind == "Placeholder")
+                .OrderBy(m => m.Id).Select(m => new
+                {
+                    m.Id, m.Name,
+                    Active = db.MembershipClaims.Any(c => c.MembershipId == m.Id && c.ExpectedUserId == m.UserId &&
+                        c.RevokedAt == null && c.ConsumedAt == null && c.ExpiresAt > DateTime.UtcNow)
+                }).ToListAsync(ct));
+        claims.MapPost("/{memberId:int}", (int groupId, int memberId, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
+            ChangeLink(groupId, memberId, UserId(user), false, db, ct));
+        claims.MapDelete("/{memberId:int}", (int groupId, int memberId, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
+            ChangeLink(groupId, memberId, UserId(user), true, db, ct));
+    }
+
+    public static void MapClaims(this WebApplication app)
+    {
+        var claims = app.MapGroup(CookiePath).RequireRateLimiting(Policy);
+        claims.AddEndpointFilter(async (invocation, next) =>
+        {
+            var http = invocation.HttpContext;
+            http.Response.Headers.CacheControl = "no-store";
+            if (!HttpMethods.IsGet(http.Request.Method) &&
+                !await http.RequestServices.GetRequiredService<IAntiforgery>().IsRequestValidAsync(http))
+                return Results.Problem(statusCode: 400, detail: "Refresh this page and try again.");
+            return await next(invocation);
+        });
+
+        claims.MapPost("/pending", Begin);
+        claims.MapGet("/pending", Preview);
+        claims.MapPost("/confirm", Confirm).RequireAuthorization();
+    }
+
+    // All mutations lock the same membership first, including concurrent reissues and redemptions.
+    private static Task<MembershipRow?> LockMember(AppDbContext db, int id, int groupId, CancellationToken ct) =>
+        db.Memberships.FromSql($"SELECT * FROM memberships WHERE id = {id} AND group_id = {groupId} FOR UPDATE")
+            .SingleOrDefaultAsync(ct);
+
+    private static async Task<IResult> ChangeLink(int groupId, int memberId, int creator, bool revoke,
+        AppDbContext db, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var member = await LockMember(db, memberId, groupId, ct);
+        if (member == null || !await db.Users.AnyAsync(u => u.Id == member.UserId && u.Kind == "Placeholder", ct))
+            return Results.NotFound();
+
+        var now = DateTime.UtcNow;
+        await db.MembershipClaims.Where(c => c.MembershipId == memberId && c.ConsumedAt == null && c.RevokedAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(c => c.RevokedAt, now), ct);
+        if (revoke)
+        {
+            await tx.CommitAsync(ct);
+            return Results.NoContent();
+        }
+
+        var token = NewToken();
+        var claim = new MembershipClaimRow
+        {
+            MembershipId = memberId, ExpectedUserId = member.UserId, IssuedByUserId = creator,
+            TokenHash = Hash(token), CreatedAt = now, ExpiresAt = now.AddHours(24)
+        };
+        db.MembershipClaims.Add(claim);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return Results.Ok(new { Token = token, claim.ExpiresAt });
+    }
+
+    public sealed record StartClaim(string? Token);
+    public sealed record ConfirmClaim(int ClaimId, int AccountId);
+    private sealed record Spot(int ClaimId, int GroupId, int MemberId, string GroupName, string MemberName);
+
+    private static Task<Spot?> FindSpot(string digest, AppDbContext db, CancellationToken ct) =>
+        (from c in db.MembershipClaims
+         join m in db.Memberships on c.MembershipId equals m.Id
+         join g in db.Groups on m.GroupId equals g.Id
+         where c.TokenHash == digest && c.RevokedAt == null && c.ConsumedAt == null && c.ExpiresAt > DateTime.UtcNow
+            && c.ExpectedUserId == m.UserId && m.User.Kind == "Placeholder" && c.IssuedByUserId == g.CreatorUserId
+         select new Spot(c.Id, g.Id, m.Id, g.Name, m.Name)).SingleOrDefaultAsync(ct);
+
+    private static async Task<IResult> Begin(StartClaim input, HttpContext http, AppDbContext db,
+        IDistributedCache cache, IWebHostEnvironment env, CancellationToken ct)
+    {
+        if (input.Token is not { Length: 43 }) return Invalid();
+        var digest = Hash(input.Token);
+        if (await FindSpot(digest, db, ct) == null) return Invalid();
+
+        // The browser carries only a short-lived handle through login, never the invitation secret.
+        var handle = NewToken();
+        await cache.SetStringAsync(CacheKey(handle), digest,
+            new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = PendingLifetime }, ct);
+        http.Response.Cookies.Append(Cookie, handle, new CookieOptions
+        {
+            HttpOnly = true, SameSite = SameSiteMode.Lax, Secure = !env.IsDevelopment() || http.Request.IsHttps,
+            Path = CookiePath, MaxAge = PendingLifetime
+        });
+        return Results.NoContent();
+    }
+
+    private static async Task<Spot?> Pending(HttpContext http, AppDbContext db, IDistributedCache cache, CancellationToken ct)
+    {
+        if (http.Request.Cookies[Cookie] is not { Length: 43 } handle) return null;
+        var digest = await cache.GetStringAsync(CacheKey(handle), ct);
+        return digest == null ? null : await FindSpot(digest, db, ct);
+    }
+
+    private static async Task<IResult> Preview(HttpContext http, AppDbContext db, IDistributedCache cache, CancellationToken ct)
+    {
+        var spot = await Pending(http, db, cache, ct);
+        if (spot == null) return Invalid();
+        return Results.Ok(new { spot.ClaimId, spot.MemberName, spot.GroupName });
+    }
+
+    private static async Task<IResult> Confirm(ConfirmClaim input, HttpContext http, AppDbContext db,
+        IDistributedCache cache, CancellationToken ct)
+    {
+        var userId = UserId(http.User);
+        if (input.AccountId != userId) return Results.Problem(statusCode: 409, detail: "Your account changed. Refresh to confirm.");
+        var spot = await Pending(http, db, cache, ct);
+        if (spot == null || spot.ClaimId != input.ClaimId) return Invalid();
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var member = await LockMember(db, spot.MemberId, spot.GroupId, ct);
+        if (member == null || await Pending(http, db, cache, ct) != spot) return Invalid();
+        if (await db.Memberships.AnyAsync(m => m.GroupId == member.GroupId && m.UserId == userId, ct))
+            return Duplicate();
+
+        var claim = await db.MembershipClaims.SingleAsync(c => c.Id == spot.ClaimId, ct);
+        member.UserId = userId;
+        claim.ConsumedAt = DateTime.UtcNow;
+        claim.ConsumedByUserId = userId;
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ix_memberships_group_id_user_id" })
+        {
+            return Duplicate();
+        }
+        await cache.RemoveAsync(CacheKey(http.Request.Cookies[Cookie]!), ct);
+        http.Response.Cookies.Delete(Cookie, new CookieOptions { Path = CookiePath });
+        return Results.Ok(new { spot.GroupId, spot.MemberId });
+    }
+
+    private static IResult Invalid() => Results.Problem(statusCode: 404,
+        detail: "This invitation is unavailable. Reopen your private link or ask the creator for a new one.");
+    private static IResult Duplicate() => Results.Problem(statusCode: 409,
+        detail: "You already have a spot in this group. No changes were made.");
+    private static string NewToken() => WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
+    private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+    private static string CacheKey(string handle) => "wpw:claim:" + Hash(handle);
+    private static int UserId(ClaimsPrincipal user) => int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+}

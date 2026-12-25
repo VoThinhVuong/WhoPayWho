@@ -24,6 +24,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
     });
 builder.Services.AddGoogleSignIn(builder.Configuration);
+builder.Services.AddClaimServices();
 builder.Services.AddAuthorization();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
@@ -47,14 +48,17 @@ if (args is ["--migrate"])
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.MapRazorPages();
 app.MapAuth();
 app.MapGoogleSignIn();
 app.MapGet("/health", () => Results.Ok()).ExcludeFromDescription();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 app.MapGroups();
+app.MapClaims();
 
 app.Run();
 

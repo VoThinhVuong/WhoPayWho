@@ -46,5 +46,6 @@ public class UpgradeTests(PostgresFixture postgres) : IClassFixture<PostgresFixt
         Assert.Equal(HttpStatusCode.NoContent, (await Post("/api/auth/logout", new {})).StatusCode);
         Assert.Equal(expected, await (await Post("/api/auth/login", credentials)).Content.ReadFromJsonAsync<AccountResponse>());
         Assert.Equal(group, Assert.Single((await client.GetFromJsonAsync<GroupResponse[]>("/groups"))!));
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/groups/{group.Id}/claims")).StatusCode);
     }
 }

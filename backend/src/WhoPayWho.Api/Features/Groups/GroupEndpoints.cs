@@ -35,6 +35,7 @@ public static class GroupEndpoints
             return await next(invocation);
         });
         member.MapMembers();
+        member.MapMemberClaims();
         member.MapEvents();
         member.MapSettlements();
 

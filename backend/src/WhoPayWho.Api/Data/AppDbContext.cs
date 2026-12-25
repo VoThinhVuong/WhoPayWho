@@ -8,6 +8,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 {
     private const string IgnoreCase = "ignore_case";
 
+    public DbSet<GuestSessionRow> GuestSessions => Set<GuestSessionRow>();
+    public DbSet<ExternalLoginRow> ExternalLogins => Set<ExternalLoginRow>();
+    public DbSet<MembershipClaimRow> MembershipClaims => Set<MembershipClaimRow>();
     public DbSet<UserRow> Users => Set<UserRow>();
     public DbSet<GroupRow> Groups => Set<GroupRow>();
     public DbSet<MembershipRow> Memberships => Set<MembershipRow>();
@@ -32,6 +35,30 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         model.HasCollation(IgnoreCase, locale: "und-u-ks-level2", provider: "icu", deterministic: false);
 
         model.Entity<UserRow>().HasIndex(u => u.Login).IsUnique();
+
+        model.Entity<UserRow>().Property(u => u.Kind).IsConcurrencyToken();
+        model.Entity<GuestSessionRow>(session =>
+        {
+            session.HasIndex(s => s.TokenHash).IsUnique();
+            session.HasOne<UserRow>().WithMany().HasForeignKey(s => s.UserId);
+        });
+        model.Entity<ExternalLoginRow>(login =>
+        {
+            login.HasIndex(l => new { l.Issuer, l.Subject }).IsUnique();
+            login.HasOne(l => l.User).WithMany().HasForeignKey(l => l.UserId);
+        });
+        model.Entity<MembershipClaimRow>(claim =>
+        {
+            claim.HasIndex(c => c.TokenHash).IsUnique();
+            claim.HasIndex(c => c.MembershipId).IsUnique()
+                .HasFilter("revoked_at IS NULL AND consumed_at IS NULL");
+            claim.HasOne<MembershipRow>().WithMany().HasForeignKey(c => c.MembershipId);
+            claim.HasOne<UserRow>().WithMany().HasForeignKey(c => c.IssuedByUserId).OnDelete(DeleteBehavior.Restrict);
+            claim.HasOne<UserRow>().WithMany().HasForeignKey(c => c.ExpectedUserId).OnDelete(DeleteBehavior.Restrict);
+            claim.HasOne<UserRow>().WithMany().HasForeignKey(c => c.ConsumedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        model.Entity<GroupRow>().HasOne<UserRow>().WithMany().HasForeignKey(g => g.CreatorUserId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         model.Entity<GroupRow>(group =>
         {

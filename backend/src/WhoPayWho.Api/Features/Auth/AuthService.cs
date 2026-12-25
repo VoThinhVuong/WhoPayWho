@@ -16,7 +16,7 @@ public sealed class AuthService(AppDbContext db, IPasswordHasher<UserRow> hasher
 
     public async Task<AccountResponse?> RegisterAsync(Credentials input, CancellationToken ct)
     {
-        var user = new UserRow { Name = input.Username, Login = input.Username.ToUpperInvariant() };
+        var user = new UserRow { Name = input.Username, Kind = "Registered", Login = input.Username.ToUpperInvariant() };
         user.PasswordHash = hasher.HashPassword(user, input.Password);
         db.Users.Add(user);
         try
@@ -35,7 +35,7 @@ public sealed class AuthService(AppDbContext db, IPasswordHasher<UserRow> hasher
     {
         var login = input.Username.ToUpperInvariant();
         var user = await db.Users.SingleOrDefaultAsync(u => u.Login == login, ct);
-        if (user?.PasswordHash is not string hash) return null;
+        if (user?.PasswordHash is not string hash || user.Kind != "Registered") return null;
 
         var result = hasher.VerifyHashedPassword(user, hash, input.Password);
         if (result == PasswordVerificationResult.Failed) return null;

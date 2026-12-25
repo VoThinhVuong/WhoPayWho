@@ -172,6 +172,46 @@ namespace WhoPayWho.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.ExternalLoginRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Email")
+                        .HasColumnType("text")
+                        .HasColumnName("email");
+
+                    b.Property<string>("Issuer")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("issuer");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("subject");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_external_logins");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_external_logins_user_id");
+
+                    b.HasIndex("Issuer", "Subject")
+                        .IsUnique()
+                        .HasDatabaseName("ix_external_logins_issuer_subject");
+
+                    b.ToTable("external_logins", (string)null);
+                });
+
             modelBuilder.Entity("WhoPayWho.Api.Data.Entities.GroupRow", b =>
                 {
                     b.Property<int>("Id")
@@ -180,6 +220,10 @@ namespace WhoPayWho.Api.Data.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("CreatorUserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("creator_user_id");
 
                     b.Property<string>("Mode")
                         .IsRequired()
@@ -195,11 +239,127 @@ namespace WhoPayWho.Api.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_groups");
 
+                    b.HasIndex("CreatorUserId")
+                        .HasDatabaseName("ix_groups_creator_user_id");
+
                     b.HasIndex("Name")
                         .IsUnique()
                         .HasDatabaseName("ix_groups_name");
 
                     b.ToTable("groups", (string)null);
+                });
+
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.GuestSessionRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("token_hash");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_guest_sessions");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_guest_sessions_token_hash");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_guest_sessions_user_id");
+
+                    b.ToTable("guest_sessions", (string)null);
+                });
+
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.MembershipClaimRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consumed_at");
+
+                    b.Property<int?>("ConsumedByUserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("consumed_by_user_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("ExpectedUserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("expected_user_id");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<int>("IssuedByUserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("issued_by_user_id");
+
+                    b.Property<int>("MembershipId")
+                        .HasColumnType("integer")
+                        .HasColumnName("membership_id");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("token_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_membership_claims");
+
+                    b.HasIndex("ConsumedByUserId")
+                        .HasDatabaseName("ix_membership_claims_consumed_by_user_id");
+
+                    b.HasIndex("ExpectedUserId")
+                        .HasDatabaseName("ix_membership_claims_expected_user_id");
+
+                    b.HasIndex("IssuedByUserId")
+                        .HasDatabaseName("ix_membership_claims_issued_by_user_id");
+
+                    b.HasIndex("MembershipId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_membership_claims_membership_id")
+                        .HasFilter("revoked_at IS NULL AND consumed_at IS NULL");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_membership_claims_token_hash");
+
+                    b.ToTable("membership_claims", (string)null);
                 });
 
             modelBuilder.Entity("WhoPayWho.Api.Data.Entities.MembershipRow", b =>
@@ -301,6 +461,12 @@ namespace WhoPayWho.Api.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Kind")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
                     b.Property<string>("Login")
                         .HasColumnType("text")
                         .HasColumnName("login");
@@ -389,6 +555,67 @@ namespace WhoPayWho.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_events_groups_group_id");
+                });
+
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.ExternalLoginRow", b =>
+                {
+                    b.HasOne("WhoPayWho.Api.Data.Entities.UserRow", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_external_logins_users_user_id");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.GroupRow", b =>
+                {
+                    b.HasOne("WhoPayWho.Api.Data.Entities.UserRow", null)
+                        .WithMany()
+                        .HasForeignKey("CreatorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_groups_users_creator_user_id");
+                });
+
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.GuestSessionRow", b =>
+                {
+                    b.HasOne("WhoPayWho.Api.Data.Entities.UserRow", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_guest_sessions_users_user_id");
+                });
+
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.MembershipClaimRow", b =>
+                {
+                    b.HasOne("WhoPayWho.Api.Data.Entities.UserRow", null)
+                        .WithMany()
+                        .HasForeignKey("ConsumedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_membership_claims_users_consumed_by_user_id");
+
+                    b.HasOne("WhoPayWho.Api.Data.Entities.UserRow", null)
+                        .WithMany()
+                        .HasForeignKey("ExpectedUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_membership_claims_users_expected_user_id");
+
+                    b.HasOne("WhoPayWho.Api.Data.Entities.UserRow", null)
+                        .WithMany()
+                        .HasForeignKey("IssuedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_membership_claims_users_issued_by_user_id");
+
+                    b.HasOne("WhoPayWho.Api.Data.Entities.MembershipRow", null)
+                        .WithMany()
+                        .HasForeignKey("MembershipId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_membership_claims_memberships_membership_id");
                 });
 
             modelBuilder.Entity("WhoPayWho.Api.Data.Entities.MembershipRow", b =>

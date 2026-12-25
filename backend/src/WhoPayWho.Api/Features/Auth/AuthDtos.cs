@@ -13,5 +13,5 @@ public sealed class Credentials
     public string Password { get; set; } = "";
 }
 
-public sealed record AccountResponse(int Id, string Name);
+public sealed record AccountResponse(int Id, string Name, string Kind = "Registered");
 public sealed record CsrfResponse(string Token);

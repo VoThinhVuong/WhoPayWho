@@ -12,12 +12,14 @@ public class IndexModel(AuthService service) : PageModel
 
     public async Task<IActionResult> OnPostRegisterAsync(CancellationToken ct)
     {
+        if (User.HasClaim(GuestSessions.KindClaim, "Guest")) return BadRequest();
         if (!ModelState.IsValid) return Page();
         return await CompleteAsync(await service.RegisterAsync(Input, ct), AuthService.UsernameTaken);
     }
 
     public async Task<IActionResult> OnPostLoginAsync(CancellationToken ct)
     {
+        if (User.HasClaim(GuestSessions.KindClaim, "Guest")) return BadRequest();
         if (!ModelState.IsValid) return Page();
         return await CompleteAsync(await service.LoginAsync(Input, ct), AuthService.InvalidCredentials);
     }

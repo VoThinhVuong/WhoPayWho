@@ -18,6 +18,7 @@ builder.Services.AddScoped<IPasswordHasher<UserRow>, PasswordHasher<UserRow>>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
+        options.UseGuestSessions();
         options.LoginPath = "/";
         options.Cookie.SameSite = SameSiteMode.Lax;
         options.ExpireTimeSpan = TimeSpan.FromHours(8);

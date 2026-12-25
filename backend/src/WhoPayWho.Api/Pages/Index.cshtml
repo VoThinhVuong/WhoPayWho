@@ -23,6 +23,10 @@
     @if (User.Identity?.IsAuthenticated == true)
     {
         <h1>Signed in as @User.Identity.Name</h1>
+        @if (User.HasClaim(WhoPayWho.Api.Features.Auth.GuestSessions.KindClaim, "Guest"))
+        {
+            <p>Signing out of this guest account can permanently remove your access to groups and invitations. Secure your account in the web app first.</p>
+        }
         <form method="post" asp-page-handler="Logout"><button>Sign out</button></form>
     }
     else

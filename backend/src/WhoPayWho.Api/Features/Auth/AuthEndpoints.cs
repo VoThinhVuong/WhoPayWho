@@ -23,6 +23,10 @@ public static class AuthEndpoints
             return await next(invocation);
         });
 
+        auth.MapPasswordUpgrade();
+        auth.MapPost("/guest", GuestSessions.StartAsync)
+            .Produces<AccountResponse>().ProducesProblem(400).ProducesProblem(409);
+
         auth.MapGet("/csrf", (HttpContext context, IAntiforgery csrf) =>
             new CsrfResponse(csrf.GetAndStoreTokens(context).RequestToken!));
 
@@ -31,7 +35,8 @@ public static class AuthEndpoints
             if (user.Identity?.IsAuthenticated != true ||
                 !int.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id))
                 return Results.Problem(statusCode: 401, detail: "Sign in to continue.");
-            return Results.Ok(new AccountResponse(id, user.Identity.Name!));
+            return Results.Ok(new AccountResponse(id, user.Identity.Name!,
+                user.FindFirstValue(GuestSessions.KindClaim) ?? "Registered"));
         }).Produces<AccountResponse>().ProducesProblem(401);
 
         auth.MapPost("/register", (Credentials input, HttpContext context, AuthService service) =>
@@ -53,6 +58,8 @@ public static class AuthEndpoints
         Func<Credentials, CancellationToken, Task<AccountResponse?>> authenticate,
         int failureStatus, string failureMessage)
     {
+        if (context.User.HasClaim(GuestSessions.KindClaim, "Guest"))
+            return Results.Problem(statusCode: 409, detail: "Secure your guest account or sign out first.");
         var errors = new List<ValidationResult>();
         if (!Validator.TryValidateObject(input, new ValidationContext(input), errors, validateAllProperties: true))
             return Results.Problem(statusCode: 400, detail: errors[0].ErrorMessage);

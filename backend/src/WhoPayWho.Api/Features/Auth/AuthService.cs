@@ -47,12 +47,21 @@ public sealed class AuthService(AppDbContext db, IPasswordHasher<UserRow> hasher
         return new AccountResponse(user.Id, user.Name);
     }
 
-    public static Task StartSessionAsync(HttpContext context, AccountResponse account)
+    public static Task StartSessionAsync(HttpContext context, AccountResponse account,
+        string? guestToken = null, DateTimeOffset? expires = null)
     {
         var identity = new ClaimsIdentity([
             new Claim(ClaimTypes.NameIdentifier, account.Id.ToString()),
-            new Claim(ClaimTypes.Name, account.Name)
+            new Claim(ClaimTypes.Name, account.Name),
+            new Claim(GuestSessions.KindClaim, account.Kind)
         ], CookieAuthenticationDefaults.AuthenticationScheme);
-        return context.SignInAsync(new ClaimsPrincipal(identity));
+        if (account.Kind != "Guest") return context.SignInAsync(new ClaimsPrincipal(identity));
+
+        ArgumentNullException.ThrowIfNull(guestToken);
+        identity.AddClaim(new Claim(GuestSessions.SessionClaim, guestToken));
+        return context.SignInAsync(new ClaimsPrincipal(identity), new AuthenticationProperties
+        {
+            IsPersistent = true, AllowRefresh = false, ExpiresUtc = expires
+        });
     }
 }

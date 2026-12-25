@@ -1,5 +1,8 @@
 {
   "rewrites": [
+    { "source": "/claim", "destination": "/index.html" },
+    { "source": "/my-groups", "destination": "/index.html" },
+    { "source": "/invites/:groupId", "destination": "/index.html" },
     { "source": "/preview/social", "destination": "/index.html" }
   ]
 }

@@ -14,7 +14,7 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
-      '/api': {
+      '^/(api/|groups(/|$))': {
         target: 'https://localhost:7086',
         // Only the local ASP.NET development certificate is self-signed.
         secure: false,

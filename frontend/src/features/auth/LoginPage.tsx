@@ -154,6 +154,7 @@ export default function LoginPage() {
               </details>
             </section>
           )}
+          <Link to="/my-groups">My groups and invitations</Link>
           <Link to="/preview/social?screen=groups">Explore sample groups</Link>
           <button
             disabled={busy}

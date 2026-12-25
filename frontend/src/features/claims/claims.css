@@ -1,0 +1,87 @@
+﻿@import '../preview/preview.css';
+.claim-page {
+  display: grid;
+  place-items: start center;
+  padding: clamp(20px, 7vw, 72px) 16px;
+  overflow-wrap: anywhere;
+}
+.claim-page article {
+  display: grid;
+  gap: 18px;
+  background: var(--panel);
+  border: var(--border);
+  border-radius: 26px;
+  box-shadow: var(--shadow);
+  width: min(100%, 32rem);
+  min-width: 0;
+  padding: clamp(18px, 4vw, 36px);
+}
+.claim-page .invite-label {
+  justify-self: start;
+  font-weight: 800;
+  border: var(--border);
+  border-radius: 999px;
+  background: var(--tint);
+  padding: 4px 14px;
+}
+.claim-page h1 {
+  margin: 0;
+}
+.claim-page h2 {
+  font-size: 1.55rem;
+}
+.claim-page a {
+  text-decoration: underline;
+  font-weight: 700;
+}
+.claim-page button,
+.claim-page .invite-primary {
+  background: var(--primary);
+  color: white;
+  text-decoration: none;
+  text-align: center;
+  border: var(--border);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-weight: 800;
+}
+.claim-page button.quiet {
+  color: var(--ink);
+  background: transparent;
+}
+.claim-page .invite-row {
+  border-top: var(--border);
+  padding-top: 14px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.claim-page .invite-row strong {
+  margin-right: auto;
+}
+.claim-page [role='alert'] {
+  color: #982738;
+}
+.claim-page .invite-qr {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  background: white;
+  text-align: center;
+  border: var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+  min-width: 0;
+}
+.invite-qr svg {
+  max-width: 100%;
+  height: auto;
+}
+.invite-qr input {
+  border: var(--border);
+  width: 100%;
+  min-width: 0;
+  border-radius: 8px;
+  padding: 6px;
+}

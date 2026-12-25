@@ -9,11 +9,12 @@ async function request(action: string, options: RequestInit = {}) {
   })
   if (action === 'me' && response.status === 401) return null
   if (!response.ok) {
-    const problem = await response.json().catch(() => null)
-    const detail = response.status < 500 && problem?.detail
-    throw new AccountError(
-      typeof detail === 'string' ? detail : 'Account service unavailable. Try again.',
-    )
+    if (action === 'login' && response.status === 401) throw new AccountError('credentials')
+    if (['register', 'upgrade'].includes(action) && response.status === 409)
+      throw new AccountError('taken')
+    if (response.status === 400)
+      throw new AccountError(action === 'guest' ? 'invalidGuest' : 'invalid')
+    throw new AccountError('failure')
   }
   return response.status === 204 ? null : response.json()
 }

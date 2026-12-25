@@ -441,7 +441,27 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ClaimResult"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
                 };
             };
         };
@@ -472,7 +492,18 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ClaimPreview"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
                 };
             };
         };
@@ -569,7 +600,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Create a group with a unique name. */
+        /** Create a group and optional initial members. */
         post: {
             parameters: {
                 query?: never;
@@ -657,7 +688,57 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    groupId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DeleteGroupRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch: {
@@ -832,6 +913,52 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/groups/{groupId}/deletion-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    groupId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DeletionPreview"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1204,17 +1331,9 @@ export interface paths {
                         "application/json": components["schemas"]["MemberResponse"][];
                     };
                 };
-                /** @description Not Found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
             };
         };
         put?: never;
-        /** Add a new person to this group. */
         post: {
             parameters: {
                 query?: never;
@@ -1248,13 +1367,6 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description Not Found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
                 /** @description Conflict */
                 409: {
                     headers: {
@@ -1279,7 +1391,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get a member of this group. */
         get: {
             parameters: {
                 query?: never;
@@ -1353,7 +1464,67 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        patch?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    groupId: number;
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateNameRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MemberResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/groups/{groupId}/members/{id}/explanation": {
@@ -1407,6 +1578,65 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/groups/{groupId}/members/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    groupId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AddMembersRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MemberResponse"][];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -1587,6 +1817,9 @@ export interface components {
             kind?: string;
             name: string;
         };
+        AddMembersRequest: {
+            names: string[];
+        };
         AnonymousTypeOfintAndstringAndboolean: {
             active: boolean;
             /** Format: int32 */
@@ -1600,11 +1833,25 @@ export interface components {
             memberId: number | string;
             name: string;
         };
+        ClaimPreview: {
+            /** Format: int32 */
+            claimId: number | string;
+            groupName: string;
+            memberName: string;
+            reviewVersion: string;
+        };
+        ClaimResult: {
+            /** Format: int32 */
+            groupId: number | string;
+            /** Format: int32 */
+            memberId: number | string;
+        };
         ConfirmClaim: {
             /** Format: int32 */
             accountId: number | string;
             /** Format: int32 */
             claimId: number | string;
+            reviewVersion: string;
         };
         CreateEventRequest: {
             /** Format: date */
@@ -1620,6 +1867,7 @@ export interface components {
         CreateGroupRequest: {
             /** @default VND */
             currency?: string;
+            memberNames?: null | string[];
             name: null | string;
         };
         CreateNameRequest: {
@@ -1658,6 +1906,25 @@ export interface components {
             groups: components["schemas"]["DashboardGroup"][];
             groupsPendingReview: (number | string)[];
             totals: components["schemas"]["CurrencyTotals"][];
+        };
+        DeleteGroupRequest: {
+            confirmationName: string;
+            reviewVersion: string;
+        };
+        DeletionPreview: {
+            /** Format: int32 */
+            eventCount: number | string;
+            /** Format: int32 */
+            groupId: number | string;
+            hasSnapshot: boolean;
+            /** Format: int32 */
+            invitationCount: number | string;
+            /** Format: int32 */
+            legacyRepaymentCount: number | string;
+            /** Format: int32 */
+            memberCount: number | string;
+            name: string;
+            reviewVersion: string;
         };
         Event: {
             /** Format: date */
@@ -1738,6 +2005,7 @@ export interface components {
         };
         GroupResponse: {
             currency: null | string;
+            currencyLocked: boolean;
             /** Format: int32 */
             id: number | string;
             isCreator: boolean;
@@ -1769,8 +2037,12 @@ export interface components {
             name: string;
         };
         MemberResponse: {
+            canRemove: boolean;
+            canRename: boolean;
             /** Format: int32 */
             id: number | string;
+            isCreator: boolean;
+            isPlaceholder: boolean;
             name: string;
         };
         Participant: {

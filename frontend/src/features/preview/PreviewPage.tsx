@@ -1,4 +1,6 @@
 import { useId, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/shared/i18n'
 import { useNavigate, useSearchParams } from 'react-router'
 import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from 'lucide-react'
 import '@fontsource-variable/dm-sans'
@@ -34,19 +36,20 @@ function Brand() {
 }
 
 function Credentials({ onSubmit, busy, error, sample, alternatives }: LoginProps) {
+  const { t } = useTranslation('auth', { i18n, lng: sample ? 'en' : undefined })
   const [register, setRegister] = useState(false)
   const [visible, setVisible] = useState(false)
   const [lastAction, setLastAction] = useState(false)
   const hint = useId()
   return (
     <section className="wp-credentials">
-      <h1>{register ? 'Create account' : 'Hey, welcome back!'}</h1>
+      <h1>{t(register ? 'register' : 'welcome')}</h1>
       <p>
         {sample
           ? 'Sample account · No real details needed.'
           : register
-            ? 'Choose a username and a password to get started.'
-            : 'Sign in to see your shared expenses.'}
+            ? t('registerIntro')
+            : t('loginIntro')}
       </p>
       <form
         key={String(register)}
@@ -61,7 +64,7 @@ function Credentials({ onSubmit, busy, error, sample, alternatives }: LoginProps
         }}
       >
         <div>
-          <label htmlFor={hint + '-user'}>Username</label>
+          <label htmlFor={hint + '-user'}>{t('username')}</label>
           <span className="wp-field">
             <UserRound size={18} aria-hidden="true" />
             <input
@@ -73,16 +76,16 @@ function Credentials({ onSubmit, busy, error, sample, alternatives }: LoginProps
               autoComplete={sample ? 'off' : 'username'}
               defaultValue={sample ? 'minh_nguyen' : ''}
               readOnly={sample}
-              placeholder="Enter your username"
+              placeholder={t('usernamePlaceholder')}
               aria-describedby={register ? hint + '-name' : undefined}
               maxLength={32}
               pattern={register ? '[A-Za-z0-9_]{3,32}' : undefined}
             />
           </span>
-          {register && <small id={hint + '-name'}>3–32 letters (A–Z), digits or underscores</small>}
+          {register && <small id={hint + '-name'}>{t('usernameHint')}</small>}
         </div>
         <div>
-          <label htmlFor={hint}>Password</label>
+          <label htmlFor={hint}>{t('password')}</label>
           <span className="wp-field">
             <LockKeyhole size={18} aria-hidden="true" />
             <input
@@ -92,7 +95,7 @@ function Credentials({ onSubmit, busy, error, sample, alternatives }: LoginProps
               type={visible ? 'text' : 'password'}
               defaultValue={sample ? 'Sample login only' : ''}
               readOnly={sample}
-              placeholder="Enter your password"
+              placeholder={t('passwordPlaceholder')}
               aria-describedby={register ? hint + '-password' : undefined}
               minLength={register ? 15 : undefined}
               maxLength={128}
@@ -100,22 +103,22 @@ function Credentials({ onSubmit, busy, error, sample, alternatives }: LoginProps
             />
             <button
               type="button"
-              aria-label={visible ? 'Hide password' : 'Show password'}
+              aria-label={t(visible ? 'hide' : 'show')}
               onClick={() => setVisible(!visible)}
             >
               {visible ? <EyeOff size={19} /> : <Eye size={19} />}
             </button>
           </span>
-          {register && <small id={hint + '-password'}>15–128 characters</small>}
+          {register && <small id={hint + '-password'}>{t('passwordHint')}</small>}
         </div>
         {error && (alternatives || lastAction === register) && <p role="alert">{error}</p>}
         <button className="wp-action" disabled={busy}>
-          {busy ? 'Please wait…' : register ? 'Create account' : 'Sign in'} <ArrowRight size={19} />
+          {t(busy ? 'wait' : register ? 'register' : 'signIn')} <ArrowRight size={19} />
         </button>
       </form>
       {alternatives}
       <div className="wp-switch">
-        {register ? 'Already have an account?' : 'New to WhoPayWho?'}{' '}
+        {t(register ? 'existing' : 'new')}{' '}
         <button
           disabled={busy}
           onClick={() => {
@@ -123,7 +126,7 @@ function Credentials({ onSubmit, busy, error, sample, alternatives }: LoginProps
             setRegister(!register)
           }}
         >
-          {register ? 'Sign in' : 'Create account'}
+          {t(register ? 'signIn' : 'register')}
         </button>
       </div>
     </section>
@@ -131,15 +134,16 @@ function Credentials({ onSubmit, busy, error, sample, alternatives }: LoginProps
 }
 
 export function LoginView(props: LoginProps) {
+  const { t } = useTranslation('auth', { i18n, lng: props.sample ? 'en' : undefined })
   return (
     <main className="wp-screen wp-login">
       <div className="wp-frame">
         <Brand />
         <div className="wp-scene">
           <div className="wp-pitch">
-            Good times,
+            {t('tagline')}
             <br />
-            <span>fair shares.</span>
+            <span>{t('taglineEnd')}</span>
           </div>
           <Friends />
         </div>

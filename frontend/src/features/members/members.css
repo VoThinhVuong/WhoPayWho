@@ -1,0 +1,105 @@
+.gm-form,
+.gm-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 16px;
+}
+.gm-form label {
+  font-weight: 700;
+}
+.gm-form :is(input, select) {
+  margin-top: 4px;
+  font-weight: 480;
+}
+.gm-editor small {
+  display: block;
+  color: var(--muted);
+}
+.gm-actions,
+.gm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.gm-chips:not(:empty) {
+  margin: 12px 0;
+}
+.gm-chip {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  background: var(--tint);
+  border-radius: 14px;
+  border: var(--border);
+}
+.gm-chip[data-invalid='true'] {
+  background: #ffd8dd;
+  border-color: #982738;
+}
+.gp-modal .gm-chip input {
+  border: none;
+  margin: 0;
+  padding: 6px 0 6px 10px;
+  width: auto;
+  background: transparent;
+}
+.gm-chip button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+}
+.gm-title {
+  margin: 20px 0 14px;
+}
+.gm-person {
+  background: var(--panel);
+  border: var(--border);
+  border-radius: var(--radius);
+  box-shadow: 2px 3px 0 var(--ink);
+  padding: clamp(12px, 2.5vw, 20px);
+}
+.gm-summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, auto);
+  gap: 12px;
+  align-items: center;
+}
+.gm-summary p {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.gm-total {
+  text-align: right;
+}
+.gm-total .gp-money {
+  font-weight: 750;
+}
+.gm-actions {
+  margin-top: 14px;
+}
+.gm-form.invite-qr svg {
+  justify-self: center;
+  max-width: 100%;
+  height: auto;
+}
+@media (min-width: 800px) {
+  .gm-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+@media (max-width: 400px) {
+  .gm-summary {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .gm-total {
+    grid-column: 2;
+    text-align: left;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}

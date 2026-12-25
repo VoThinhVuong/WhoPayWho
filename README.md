@@ -44,7 +44,7 @@ Run `docker compose up -d --build --wait` from this folder and open [WhoPayWho](
 
 From `frontend/`, run `pnpm install --frozen-lockfile` and `pnpm run review`, then open `frontend/dist/review.html` in a browser. This standalone file contains the sample screens and embedded fonts. No API or account is required. Use the screen selector to explore Playful Social with sample data.
 
-For the live account flow, follow the [frontend guide](frontend/README.md). Choose **Continue as guest**, then **My groups and invitations** to create a group, add a guest spot and issue a private link or QR. The sample screens still use fictional data. Keep guest cookies until you upgrade. See [guest sessions](lessons/02-1-guest-sessions.md), [Google setup](lessons/02-2-google-sign-in.md), [upgrades](lessons/02-3-guest-upgrades.md) and [personal claims](lessons/02-4-membership-claims.md). See the [React authentication lesson](lessons/01-4-react-authentication.md).
+For the live account flow, follow the [frontend guide](frontend/README.md). Choose **Continue as guest**, then **Create group**. Enter a group name, currency and optional member names. Open the member list to share a personal invitation link or QR code as creator. The dashboard lists your groups newest first. Use the account avatar to change language or upgrade your guest account. The sample screens still use fictional data. Keep guest cookies until you upgrade. See [guest sessions](lessons/02-1-guest-sessions.md), [Google setup](lessons/02-2-google-sign-in.md), [upgrades](lessons/02-3-guest-upgrades.md) and [personal claims](lessons/02-4-membership-claims.md). See the [React authentication lesson](lessons/01-4-react-authentication.md).
 
 ## Build
 
@@ -364,13 +364,18 @@ Run `dotnet run --project backend/src/WhoPayWho.Api --launch-profile http` and t
 [the requests](backend/src/WhoPayWho.Api/WhoPayWho.Api.http) in order. Development
 OpenAPI: http://localhost:5267/openapi/v1.json.
 
-Sign in first and retain the session cookies. Fetch a fresh token from GET `/api/auth/csrf` after sign-in and send it as `X-CSRF-TOKEN` on POST and DELETE. The creator automatically joins each new group.
+Sign in first and retain the session cookies. Fetch a fresh token from GET `/api/auth/csrf` after sign-in and send it as `X-CSRF-TOKEN` on POST, PUT, PATCH and DELETE. The creator automatically joins each new group.
 
 POST a JSON name to `/groups` or `/groups/{groupId}/members`. Follow the
 `Location` header to read the created resource, or GET the collection to list it.
 Each new member creates a new person; matching names across groups do not link users.
-Names are trimmed. Blank names return 400, missing resources 404 and duplicate
-names 409 (case-insensitive, within the group for members).
+Group names may repeat. Always identify a group by ID. Member names must be unique
+within their group, ignoring case and preserving accents. Include optional `memberNames`
+when creating a group or POST `{"names":["An","Binh"]}` to `/groups/{groupId}/members/batch`.
+Duplicates return 409 with the conflicting indices and the entire request rolls back.
+Members can rename themselves. Creators may also rename unclaimed spots.
+Only the creator can permanently delete a group, including all history. Review the impact
+in settings and type the exact group name. See the [group management plan](docs/milestone-3-implementation.md).
 
 POST `/groups/{groupId}/events` with a title, ISO date, total, split name,
 payments and participants (see the lunch request above in the HTTP file).

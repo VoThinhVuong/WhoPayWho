@@ -1,26 +1,34 @@
 ﻿import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { currentAccount, type Account } from '../auth/authApi'
-import { call, message } from './claimApi'
+import { Trans, useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { ApiError, call } from '@/shared/api'
+import type { components } from '@/shared/contracts'
+import { errorMessage } from '@/shared/i18n'
+import LanguageSwitcher from '@/shared/LanguageSwitcher'
+import { refreshGroups } from '@/shared/queries'
 import './claims.css'
 
-type Spot = { claimId: number; groupName: string; memberName: string }
+type Spot = components['schemas']['ClaimPreview']
 
 async function preview() {
   const token = new URLSearchParams(location.hash.slice(1)).get('t')
   if (location.hash) {
     history.replaceState(history.state, '', location.pathname + location.search)
-    if (!token) throw new Error('Please open the full invitation link.')
+    if (!token) throw new ApiError(404, { code: 'claim_unavailable' })
     await call('/api/claims/pending', 'POST', { token })
   }
   return call<Spot>('/api/claims/pending')
 }
 
 export default function ClaimPage() {
+  const { t } = useTranslation('claim')
+  const navigate = useNavigate()
   const [spot, setSpot] = useState<Spot>()
   const [user, setUser] = useState<Account | null>()
-  const [error, setError] = useState('')
-  const [status, setStatus] = useState<'ready' | 'saving' | 'done'>('ready')
+  const [error, setError] = useState<Error>()
+  const [saving, setSaving] = useState(false)
   const pending = useRef<Promise<Spot> | null>(null)
 
   useEffect(() => {
@@ -35,65 +43,83 @@ export default function ClaimPage() {
         }
       })
       .catch((err) => {
-        if (!controller.signal.aborted) setError(message(err))
+        if (!controller.signal.aborted) setError(err)
       })
     return () => controller.abort()
   }, [])
 
   async function confirm() {
-    if (!user || !spot || status !== 'ready') return
-    setStatus('saving')
-    setError('')
+    if (!user || !spot || saving) return
+    setSaving(true)
+    setError(undefined)
     try {
-      await call('/api/claims/confirm', 'POST', { claimId: spot.claimId, accountId: user.id })
-      setStatus('done')
+      const result = await call<components['schemas']['ClaimResult']>(
+        '/api/claims/confirm',
+        'POST',
+        {
+          claimId: spot.claimId,
+          accountId: user.id,
+          reviewVersion: spot.reviewVersion,
+        } satisfies components['schemas']['ConfirmClaim'],
+      )
+      await refreshGroups()
+      toast.success(t('joined', { name: spot.memberName }))
+      void navigate('/g/' + result.groupId, { replace: true })
     } catch (err) {
-      setError(message(err))
-      setStatus('ready')
+      if (err instanceof ApiError && err.code === 'claim_changed') {
+        // Require another explicit confirmation after a rename.
+        setSpot(undefined)
+        try {
+          setSpot(await preview())
+        } catch (refreshError) {
+          setError(refreshError as Error)
+          return
+        }
+      }
+      setError(err as Error)
+    } finally {
+      setSaving(false)
     }
   }
 
   return (
     <main className="wp-screen claim-page">
       <article>
-        <span className="invite-label">Personal invitation</span>
-        <h1>{spot?.groupName ?? 'Join a group'}</h1>
-        {status === 'done' ? (
-          <p role="status">
-            You joined as {spot?.memberName}. Your existing expenses stay with this spot.
-          </p>
-        ) : spot ? (
+        <div className="flex flex-wrap justify-between items-center gap-2">
+          <span className="invite-label">{t('invitation')}</span>
+          <LanguageSwitcher />
+        </div>
+        <h1>{spot?.groupName ?? t('joinGroup')}</h1>
+        {spot ? (
           <>
             <p>
-              This invitation is for <strong>{spot.memberName}</strong>. Only continue if that’s
-              your spot.
+              <Trans t={t} i18nKey="intended" values={{ name: spot.memberName }} />
             </p>
             {user ? (
               <>
                 <p>
-                  Signed in as <strong>{user.name}</strong>. Confirm to link this account to the
-                  spot and its expense history.
+                  <Trans t={t} i18nKey="confirm" values={{ name: user.name }} />
                 </p>
-                <button type="button" disabled={status === 'saving'} onClick={confirm}>
-                  Join as {spot.memberName}
+                <button type="button" disabled={saving} onClick={confirm}>
+                  {t('join', { name: spot.memberName })}
                 </button>
               </>
             ) : (
               <>
                 {new URLSearchParams(location.search).has('googleError') && (
-                  <p role="alert">Google sign-in did not finish. Please try again.</p>
+                  <p role="alert">{t('auth:googleFailure')}</p>
                 )}
                 <Link className="invite-primary" to="/?returnTo=/claim">
-                  Sign in or continue as guest
+                  {t('login')}
                 </Link>
               </>
             )}
           </>
         ) : (
-          !error && <p role="status">Checking invitation…</p>
+          !error && <p role="status">{t('checking')}</p>
         )}
-        {error && <p role="alert">{error}</p>}
-        <Link to="/">{status === 'done' ? 'Back to account' : 'Cancel'}</Link>
+        {error && <p role="alert">{errorMessage(error)}</p>}
+        <Link to="/">{t('common:cancel')}</Link>
       </article>
     </main>
   )

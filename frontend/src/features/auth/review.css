@@ -33,15 +33,40 @@
   text-underline-offset: 4px;
 }
 .wpw-account {
-  max-width: 28rem;
-  padding: 12vh 24px;
+  max-width: 32rem;
+  padding: clamp(18px, 4vw, 36px);
   margin: auto;
   display: grid;
   gap: 20px;
   overflow-wrap: anywhere;
+  border: var(--border);
+  border-radius: 26px;
+  box-shadow: var(--shadow);
+  background: var(--panel);
 }
-.wpw-account h1 {
-  font: 600 1.75rem/1.2 system-ui;
+.wpw-account-shell {
+  padding: clamp(24px, 8vw, 100px) 18px;
+}
+.wpw-live-nav {
+  color: #29183e;
+  background: #e2d7ff;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  padding: 5px clamp(16px, 4vw, 48px);
+  justify-content: end;
+}
+.wpw-live-nav a {
+  margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 700;
+}
+.wpw-live [role='alert'] {
+  color: #982738;
 }
 .wpw-account a {
   text-decoration: underline;

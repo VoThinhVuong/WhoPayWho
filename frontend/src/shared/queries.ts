@@ -1,0 +1,83 @@
+import { QueryClient, useQuery } from '@tanstack/react-query'
+import { ApiError, call, dashboard, groupApi, groups, sessionEvents } from './api'
+
+export type Session = { id: number; name: string; kind: 'Guest' | 'Registered' }
+type Id = number | string
+const sessionKey = ['session'] as const
+
+sessionEvents.addEventListener('expired', () => setSession(null))
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { retry: false, staleTime: 15000, refetchOnWindowFocus: 'always' },
+    mutations: { retry: false, networkMode: 'always' },
+  },
+})
+
+export function clearSession() {
+  queryClient.clear()
+}
+export function setSession(account: Session | null) {
+  void queryClient.cancelQueries()
+  queryClient.removeQueries({ queryKey: ['groups'] })
+  queryClient.getMutationCache().clear()
+  queryClient.setQueryData(sessionKey, account)
+}
+
+export function useAccount() {
+  return useQuery({
+    queryKey: sessionKey,
+    queryFn: async ({ signal }) => {
+      let account: Session | null
+      try {
+        account = await call<Session>('/api/auth/me', 'GET', undefined, signal)
+      } catch (error) {
+        if (!(error instanceof ApiError && error.status === 401)) throw error
+        account = null
+      }
+      const previous = queryClient.getQueryData<Session | null>(sessionKey)
+      if (!signal.aborted && previous?.id !== account?.id) {
+        queryClient.removeQueries({ queryKey: ['groups'] })
+        queryClient.getMutationCache().clear()
+      }
+      return account
+    },
+  })
+}
+
+export async function refreshGroups() {
+  await queryClient.invalidateQueries({ queryKey: ['groups'] })
+}
+
+export function evictGroup(id: Id) {
+  queryClient.removeQueries({
+    predicate: (q) => q.queryKey[0] === 'groups' && q.queryKey[2] === String(id),
+  })
+}
+
+function usePrivate<T>(key: string[], load: (signal: AbortSignal) => Promise<T>, enabled = true) {
+  const { data: account } = useAccount()
+  return useQuery({
+    queryKey: ['groups', account?.id, ...key],
+    enabled: !!account && enabled,
+    queryFn: ({ signal }) => load(signal),
+  })
+}
+export function useGroups(enabled = true) {
+  return usePrivate(['list'], groups, enabled)
+}
+export function useDashboard() {
+  return usePrivate(['dashboard'], dashboard)
+}
+export function useGroup(id: Id) {
+  return usePrivate([String(id), 'detail'], (s) => groupApi(id, s).detail())
+}
+export function useMembers(id: Id) {
+  return usePrivate([String(id), 'members'], (s) => groupApi(id, s).members())
+}
+export function useBalances(id: Id) {
+  return usePrivate([String(id), 'balances'], (s) => groupApi(id, s).balances())
+}
+export function useEvents(id: Id) {
+  return usePrivate([String(id), 'events'], (s) => groupApi(id, s).events())
+}

@@ -16,7 +16,7 @@ Build a mobile-first installable PWA. Prioritise quick event entry, clear balanc
 
 ASP.NET Core, EF Core and PostgreSQL own persistence and access control. Core remains authoritative for validation, rounding, shares, balances and transfers. Treat client previews as provisional. Generate TypeScript API contracts from OpenAPI with openapi-typescript. Keep unfinished form values separate from request DTOs.
 
-Serve the UI and API under one origin. Vite and nginx proxy `/api` and `/groups` to ASP.NET Core during development. The React account screen uses `/api/auth` with cookies and anti-forgery tokens. Razor Pages remains available. Group routes enforce membership under `/groups`. The account page links to live groups and personal invitations.
+Serve the UI and API under one origin. Vite and nginx proxy `/api` and `/groups` to ASP.NET Core during development. The React account screen uses `/api/auth` with cookies and anti-forgery tokens. Razor Pages remains available. Group routes enforce membership under `/groups`. The signed-in dashboard links to group pages under /g and account settings under /account. Personal invitations are managed inside each member list.
 
 Use vite-plugin-pwa for installation, static assets, offline fallback and update prompts. Keep private API responses out of the shared asset cache. Later, isolate local drafts by account and clear private state on logout. Defer offline writes until retries, duplicate submissions, conflicts and permission changes are handled.
 
@@ -24,7 +24,7 @@ Use vite-plugin-pwa for installation, static assets, offline fallback and update
 
 1. Authentication foundation and 1.1 repository restructuring are complete. Keep the application local.
 2. Milestones 1.2 through 1.4 are complete. React and Vite power the frontend. Playful Social is the chosen design for all screens.
-3. [Milestone 2](../lessons/02-authorization.md) is complete. Group routes enforce membership. Milestones 3–6 cover groups, event entry, settlements and balance explanations.
+3. [Milestone 2](../lessons/02-authorization.md) is complete. Group routes enforce membership. Milestone 3 delivers the [dashboard and group screens](milestone-3-implementation.md). Milestones 4–6 cover event entry, settlements and balance explanations.
 4. Milestones 7–9 cover PWA support, end-to-end verification and deployment.
 
 Implemented in Milestones 2.1 through 2.4 — [Guest accounts, Google sign-in and membership claims](guest-accounts-and-claims.md).

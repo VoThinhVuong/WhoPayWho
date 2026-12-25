@@ -45,43 +45,6 @@
   padding: 10px 14px;
   font-weight: 800;
 }
-.claim-page button.quiet {
-  color: var(--ink);
-  background: transparent;
-}
-.claim-page .invite-row {
-  border-top: var(--border);
-  padding-top: 14px;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.claim-page .invite-row strong {
-  margin-right: auto;
-}
 .claim-page [role='alert'] {
   color: #982738;
-}
-.claim-page .invite-qr {
-  display: grid;
-  gap: 12px;
-  justify-items: center;
-  background: white;
-  text-align: center;
-  border: var(--border);
-  border-radius: var(--radius);
-  padding: 14px;
-  min-width: 0;
-}
-.invite-qr svg {
-  max-width: 100%;
-  height: auto;
-}
-.invite-qr input {
-  border: var(--border);
-  width: 100%;
-  min-width: 0;
-  border-radius: 8px;
-  padding: 6px;
 }

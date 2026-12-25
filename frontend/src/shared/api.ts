@@ -6,7 +6,7 @@ type Mode = NonNullable<Schema['SettlementMode']>
 export class ApiError extends Error {
   constructor(
     readonly status: number,
-    readonly problem: Schema['ProblemDetails'] | null,
+    readonly problem: (Schema['ProblemDetails'] & { code?: string; indices?: number[] }) | null,
   ) {
     super(
       problem?.detail ||
@@ -15,35 +15,28 @@ export class ApiError extends Error {
           : 'This request is unavailable for your account.'),
     )
   }
-}
-const changes = new EventTarget()
-
-// A mounted view can subscribe to fresh server data without caching private responses.
-export function observe<T>(
-  load: () => Promise<T>,
-  receive: (value: T) => void,
-  fail: (error: unknown) => void,
-) {
-  let generation = 0
-  async function refresh() {
-    const request = ++generation
-    try {
-      const result = await load()
-      if (request === generation) receive(result)
-    } catch (error) {
-      if (request === generation) fail(error)
-    }
+  get code() {
+    return this.problem?.code
   }
-  changes.addEventListener('change', refresh)
-  void refresh()
-  return () => {
-    generation++
-    changes.removeEventListener('change', refresh)
+  get indices() {
+    return this.problem?.indices ?? []
   }
 }
 
-export function call<T = void>(path: string, method?: string, body?: object): Promise<T>
-export async function call(path: string, method = 'GET', body?: object): Promise<unknown> {
+export const sessionEvents = new EventTarget()
+
+export function call<T = void>(
+  path: string,
+  method?: string,
+  body?: object,
+  signal?: AbortSignal,
+): Promise<T>
+export async function call(
+  path: string,
+  method = 'GET',
+  body?: object,
+  signal?: AbortSignal,
+): Promise<unknown> {
   const headers = new Headers()
   if (method !== 'GET') {
     const { token } = await call<Schema['CsrfResponse']>('/api/auth/csrf')
@@ -52,39 +45,50 @@ export async function call(path: string, method = 'GET', body?: object): Promise
   }
   const response = await fetch(path, {
     method,
+    signal,
     cache: 'no-store',
     headers,
     body: body && JSON.stringify(body),
   })
   if (!response.ok) {
+    if (
+      response.status === 401 &&
+      (path.startsWith('/groups') || path === '/api/dashboard') &&
+      !signal?.aborted
+    )
+      sessionEvents.dispatchEvent(new Event('expired'))
     const problem = await response.json().catch(() => null)
     throw new ApiError(response.status, problem)
   }
-  if (method !== 'GET' && !path.endsWith('/events/preview'))
-    changes.dispatchEvent(new Event('change'))
   return response.status === 204 ? undefined : await response.json()
 }
 
-export function message(error: unknown) {
-  return error instanceof Error ? error.message : 'Something went wrong. Please try again.'
-}
-
-export const dashboard = () => call<Schema['DashboardResponse']>('/api/dashboard')
-export const groups = () => call<Schema['GroupResponse'][]>('/groups')
+export const dashboard = (signal?: AbortSignal) =>
+  call<Schema['DashboardResponse']>('/api/dashboard', 'GET', undefined, signal)
+export const groups = (signal?: AbortSignal) =>
+  call<Schema['GroupResponse'][]>('/groups', 'GET', undefined, signal)
 export const createGroup = (body: Schema['CreateGroupRequest']) =>
   call<Schema['GroupResponse']>('/groups', 'POST', body)
 
-export function groupApi(id: number | string) {
+export function groupApi(id: number | string, signal?: AbortSignal) {
   const root = '/groups/' + encodeURIComponent(id)
   const events = root + '/events'
   return {
-    detail: () => call<Schema['GroupResponse']>(root),
+    detail: () => call<Schema['GroupResponse']>(root, 'GET', undefined, signal),
     update: (body: Schema['UpdateGroupRequest']) =>
       call<Schema['GroupResponse']>(root, 'PATCH', body),
-    removeMember: (member: number) => call(root + '/members/' + member, 'DELETE'),
-    members: () => call<Schema['MemberResponse'][]>(root + '/members'),
+    addMembers: (names: string[]) =>
+      call<Schema['MemberResponse'][]>(root + '/members/batch', 'POST', { names }),
+    renameMember: (id: number | string, name: string) =>
+      call<Schema['MemberResponse']>(root + '/members/' + id, 'PATCH', { name }),
+    deletionPreview: () =>
+      call<Schema['DeletionPreview']>(root + '/deletion-preview', 'GET', undefined, signal),
+    deleteGroup: (confirmationName: string, reviewVersion: string) =>
+      call(root, 'DELETE', { confirmationName, reviewVersion }),
+    removeMember: (member: number | string) => call(root + '/members/' + member, 'DELETE'),
+    members: () => call<Schema['MemberResponse'][]>(root + '/members', 'GET', undefined, signal),
     event: (event: number) => call<Schema['EventResponse']>(events + '/' + event),
-    events: () => call<Schema['EventResponse'][]>(events),
+    events: () => call<Schema['EventResponse'][]>(events, 'GET', undefined, signal),
     preview: (body: Schema['CreateEventRequest']) =>
       call<Schema['EventPreviewResponse']>(events + '/preview', 'POST', body),
     save: (body: Schema['CreateEventRequest'], event?: number) =>
@@ -92,11 +96,11 @@ export function groupApi(id: number | string) {
         ? call<Schema['EventResponse']>(events, 'POST', body)
         : call<Schema['EventResponse']>(events + '/' + event, 'PUT', body),
     remove: (event: number) => call(events + '/' + event, 'DELETE'),
-    account: (event: number, isAccountedFor: boolean) =>
+    account: (event: number | string, isAccountedFor: boolean) =>
       call<Schema['EventResponse']>(events + '/' + event + '/accounting', 'PATCH', {
         isAccountedFor,
       }),
-    balances: () => call<Schema['BalanceResponse'][]>(root + '/balances'),
+    balances: () => call<Schema['BalanceResponse'][]>(root + '/balances', 'GET', undefined, signal),
     explanation: (member: number, mode: Mode) =>
       call<Schema['ExplanationResponse']>(
         root + '/members/' + member + '/explanation?mode=' + mode,

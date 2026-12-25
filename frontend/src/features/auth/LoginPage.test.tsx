@@ -3,9 +3,13 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import App from '../../app/App'
+import { clearSession, queryClient } from '@/shared/queries'
+import i18n, { preferredLanguage } from '@/shared/i18n'
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  clearSession()
+  void i18n.changeLanguage('en')
 })
 
 it('keeps sample login and navigation independent of the account API', async () => {
@@ -17,7 +21,7 @@ it('keeps sample login and navigation independent of the account API', async () 
       <App />
     </MemoryRouter>,
   )
-  expect(screen.getByLabelText('Username')).toHaveAttribute('readonly')
+  expect(await screen.findByLabelText('Username')).toHaveAttribute('readonly')
   await user.click(screen.getByRole('button', { name: 'Sign in' }))
   expect(screen.getByLabelText('Sample screen')).toHaveValue('groups')
   expect(fetch).not.toHaveBeenCalled()
@@ -29,7 +33,9 @@ it('uses fresh antiforgery tokens for live sign-in and sign-out', async () => {
     .mockResolvedValueOnce(new Response(null, { status: 401 }))
     .mockResolvedValueOnce(Response.json({ enabled: false }))
     .mockResolvedValueOnce(Response.json({ token: 'before' }))
-    .mockResolvedValueOnce(Response.json({ id: 4, name: 'Minh' }))
+    .mockResolvedValueOnce(Response.json({ id: 4, name: 'Minh', kind: 'Registered' }))
+    .mockResolvedValueOnce(Response.json({ groups: [], totals: [], groupsPendingReview: [] }))
+    .mockResolvedValueOnce(Response.json({ enabled: false }))
     .mockResolvedValueOnce(Response.json({ token: 'after' }))
     .mockResolvedValueOnce(new Response(null, { status: 204 }))
   vi.stubGlobal('fetch', fetch)
@@ -40,9 +46,10 @@ it('uses fresh antiforgery tokens for live sign-in and sign-out', async () => {
     </MemoryRouter>,
   )
   const password = 'my test passphrase'
-  await user.type(screen.getByLabelText('Username'), 'Minh')
+  await user.type(await screen.findByLabelText('Username'), 'Minh')
   await user.type(screen.getByLabelText('Password'), password)
   await user.click(await screen.findByRole('button', { name: 'Sign in' }))
+  await user.click(await screen.findByRole('link', { name: 'Account' }))
   expect(await screen.findByText('Signed in as Minh')).toBeInTheDocument()
   expect(fetch).toHaveBeenCalledWith(
     '/api/auth/login',
@@ -54,7 +61,8 @@ it('uses fresh antiforgery tokens for live sign-in and sign-out', async () => {
   )
   await user.click(screen.getByRole('button', { name: 'Sign out' }))
   await waitFor(() => expect(screen.getByLabelText('Username')).toBeEnabled())
-  expect(fetch).toHaveBeenLastCalledWith(
+  expect(queryClient.getQueryData(['groups', 4, 'dashboard'])).toBeUndefined()
+  expect(fetch).toHaveBeenCalledWith(
     '/api/auth/logout',
     expect.objectContaining({
       method: 'POST',
@@ -81,11 +89,11 @@ it.each([false, true])('starts the correct Google flow for a guest session = %s'
     expect(this.getAttribute('action')).toBe(guest ? '/api/auth/google/link' : '/api/auth/google')
     const fields = new FormData(this)
     expect(fields.get('__RequestVerificationToken')).toBe('fresh')
-    expect(fields.get('returnUrl')).toBe(guest ? '/' : '/claim')
+    expect(fields.get('returnUrl')).toBe(guest ? '/account' : '/claim')
   })
   try {
     render(
-      <MemoryRouter initialEntries={[guest ? '/' : '/?returnTo=/claim']}>
+      <MemoryRouter initialEntries={[guest ? '/account' : '/?returnTo=/claim']}>
         <App />
       </MemoryRouter>,
     )
@@ -99,4 +107,24 @@ it.each([false, true])('starts the correct Google flow for a guest session = %s'
   } finally {
     submit.mockRestore()
   }
+})
+
+it('switches languages before login while preserving typed values and selection', async () => {
+  vi.stubGlobal('fetch', async (path: string) =>
+    path === '/api/auth/me'
+      ? new Response(null, { status: 401 })
+      : Response.json({ enabled: false }),
+  )
+  const user = userEvent.setup()
+  render(
+    <MemoryRouter>
+      <App />
+    </MemoryRouter>,
+  )
+  await user.type(await screen.findByLabelText('Username'), 'Minh')
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'vi')
+  expect(screen.getByLabelText('Tên đăng nhập')).toHaveValue('Minh')
+  expect(screen.getByRole('button', { name: 'Đăng nhập' })).toBeVisible()
+  expect(document.documentElement.lang).toBe('vi')
+  expect(preferredLanguage()).toBe('vi')
 })

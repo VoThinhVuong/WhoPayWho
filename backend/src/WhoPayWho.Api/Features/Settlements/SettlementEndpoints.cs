@@ -1,3 +1,4 @@
+﻿using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using WhoPayWho.Core;
 
@@ -7,46 +8,37 @@ public static class SettlementEndpoints
 {
     public static void MapSettlements(this RouteGroupBuilder groups)
     {
-        groups.MapGet("/balances", async Task<Results<Ok<BalanceResponse[]>, NotFound>>
-            (int groupId, ISettlementService service, CancellationToken ct) =>
+        groups.MapGet("/balances", async (int groupId, ISettlementService service, CancellationToken ct) =>
         {
             var group = await service.Load(groupId, null, ct);
-            if (group is null) return TypedResults.NotFound();
             var balances = BalanceCalculator.Balances(group);
-            return TypedResults.Ok(group.Members.Select(m => new BalanceResponse(m.Id, m.Name, balances[m.Id])).ToArray());
+            return group.Members.Select(m => new BalanceResponse(m.Id, m.Name, balances[m.Id])).ToArray();
         }).WithSummary("Calculate each member's outstanding balance.");
 
-        groups.MapGet("/settlements", async Task<Results<Ok<SettlementResponse>, NotFound>>
-            (int groupId, SettlementMode? mode, ISettlementService service, CancellationToken ct) =>
-        {
-            var group = await service.Load(groupId, mode, ct);
-            if (group is null) return TypedResults.NotFound();
-            var transfers = Explainer.SettlerFor(group.Mode).Settle(group);
-            var note = group.Mode == SettlementMode.Direct && group.Events.Any(e => e.Payments.Count > 1)
-                ? "With several payers, a fixed matching order determines who pays whom. Other matches can be equally fair."
-                : null;
-            return TypedResults.Ok(new SettlementResponse(group.Mode.ToString(), transfers, note));
-        }).WithSummary("Suggest payments without recording them.").ProducesProblem(400);
+        groups.MapGet("/settlements", (int groupId, SettlementMode? mode, ISettlementService service, CancellationToken ct) =>
+            service.Preview(groupId, mode, ct))
+            .WithSummary("Preview transfers for all unchecked events.").ProducesProblem(400);
 
-        groups.MapGet("/members/{id:int}/explanation", async Task<Results<Ok<Explanation>, NotFound>>
+        groups.MapGet("/members/{id:int}/explanation", async Task<Results<Ok<ExplanationResponse>, NotFound>>
             (int groupId, int id, SettlementMode? mode, ISettlementService service, CancellationToken ct) =>
         {
             var group = await service.Load(groupId, mode, ct);
-            if (group is null || !group.Members.Any(m => m.Id == id)) return TypedResults.NotFound();
-            return TypedResults.Ok(Explainer.Explain(group, id));
-        }).WithSummary("Explain a member's events, repayments and remaining transfers.").ProducesProblem(400);
+            if (!group.Members.Any(m => m.Id == id)) return TypedResults.NotFound();
+            return TypedResults.Ok(SettlementService.Explain(group, id));
+        }).WithSummary("Explain a member's current balance and transfers.").ProducesProblem(400);
 
-        groups.MapPost("/repayments", async Task<Results<Created<Repayment>, NotFound>>
-            (int groupId, CreateRepaymentRequest request, ISettlementService service, CancellationToken ct) =>
+        groups.MapPost("/settlements/finalise", async Task<Results<Ok<SettlementSnapshot>, ProblemHttpResult>>
+            (int groupId, ClaimsPrincipal user, FinaliseRequest request, ISettlementService service, CancellationToken ct) =>
         {
-            var payment = await service.Record(groupId, request, ct);
-            if (payment is null) return TypedResults.NotFound();
-            return TypedResults.Created($"/groups/{groupId}/repayments/{payment.Id}", payment);
-        }).WithSummary("Record money already paid back.").ProducesProblem(400);
+            var userId = int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var snapshot = await service.Finalise(groupId, userId, request, ct);
+            return snapshot is null ? TypedResults.Problem(statusCode: 403) : TypedResults.Ok(snapshot);
+        }).WithSummary("Save the reviewed transfers and check the included events.")
+            .ProducesProblem(400).ProducesProblem(403).ProducesProblem(409);
 
-        groups.MapGet("/repayments/{id:int}", async Task<Results<Ok<Repayment>, NotFound>>
-            (int groupId, int id, ISettlementService service, CancellationToken ct) =>
-                await service.GetRepayment(groupId, id, ct) is { } payment ? TypedResults.Ok(payment) : TypedResults.NotFound())
-            .WithSummary("Read a recorded repayment.");
+        groups.MapGet("/settlements/latest", async Task<Results<Ok<SettlementSnapshot>, NoContent>>
+            (int groupId, ISettlementService service, CancellationToken ct) =>
+                await service.Latest(groupId, ct) is { } snapshot ? TypedResults.Ok(snapshot) : TypedResults.NoContent())
+            .WithSummary("Read the most recently finalised result, if any.");
     }
 }

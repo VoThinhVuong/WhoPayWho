@@ -1,4 +1,7 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+using WhoPayWho.Api.Data;
 
 namespace WhoPayWho.Api.Features.Events;
 
@@ -7,6 +10,11 @@ public static class EventEndpoints
     public static void MapEvents(this RouteGroupBuilder app)
     {
         var events = app.MapGroup("/events");
+        events.MapPost("/preview", async Task<Results<Ok<EventPreviewResponse>, NotFound>>
+            (int groupId, CreateEventRequest request, IEventService service, CancellationToken ct) =>
+                await service.Preview(groupId, request, ct) is { } result ? TypedResults.Ok(result) : TypedResults.NotFound())
+            .WithSummary("Preview each member's change in balance without saving.").ProducesProblem(400);
+
         events.MapPost("", async Task<Results<Created<EventResponse>, NotFound>>
             (int groupId, CreateEventRequest request, IEventService service, CancellationToken ct) =>
         {
@@ -25,9 +33,25 @@ public static class EventEndpoints
                 await service.Get(groupId, id, ct) is { } result ? TypedResults.Ok(result) : TypedResults.NotFound())
             .WithSummary("Read one event including its split inputs.");
 
+        events.MapPut("/{id:int}", async Task<Results<Ok<EventResponse>, NotFound>>
+            (int groupId, int id, CreateEventRequest request, IEventService service, CancellationToken ct) =>
+                await service.Replace(groupId, id, request, ct) is { } result ? TypedResults.Ok(result) : TypedResults.NotFound())
+            .WithSummary("Replace all inputs of an unchecked event.").ProducesProblem(400).ProducesProblem(409);
+
+        events.MapPatch("/{id:int}/accounting", async Task<Results<Ok<EventResponse>, NotFound, ForbidHttpResult>>
+            (int groupId, int id, EventAccountingRequest request, ClaimsPrincipal user,
+             AppDbContext db, IEventService service, CancellationToken ct) =>
+        {
+            int userId = int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            if (!await db.Groups.AnyAsync(g => g.Id == groupId && g.CreatorUserId == userId, ct))
+                return TypedResults.Forbid();
+            var result = await service.SetAccounting(groupId, id, request.IsAccountedFor, ct);
+            return result is null ? TypedResults.NotFound() : TypedResults.Ok(result);
+        }).WithSummary("Creator only. Exclude an event or restore it to active balances.").ProducesProblem(400);
+
         events.MapDelete("/{id:int}", async Task<Results<NoContent, NotFound>>
             (int groupId, int id, IEventService service, CancellationToken ct) =>
                 await service.Remove(groupId, id, ct) ? TypedResults.NoContent() : TypedResults.NotFound())
-            .WithSummary("Remove an event and its payments, participants and items.");
+            .WithSummary("Remove an unchecked event and its payments, participants and items.").ProducesProblem(409);
     }
 }

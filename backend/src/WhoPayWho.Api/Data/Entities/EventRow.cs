@@ -14,4 +14,5 @@ public class EventRow
     public List<EventPaymentRow> Payments { get; set; } = [];
     public List<EventParticipantRow> Participants { get; set; } = [];
     public List<EventItemRow> Items { get; set; } = [];
+    public bool IsAccountedFor { get; set; }
 }

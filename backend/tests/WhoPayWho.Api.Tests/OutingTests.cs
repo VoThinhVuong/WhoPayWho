@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -67,20 +67,20 @@ public class OutingTests(PostgresFixture postgres) : IClassFixture<PostgresFixtu
         Assert.Equal(expected, plan.Transfers);
 
         var explanationUrl = $"{url}/members/{binh}/explanation{query}";
-        var before = await client.GetFromJsonAsync<Explanation>(explanationUrl);
+        var before = await client.GetFromJsonAsync<ExplanationResponse>(explanationUrl);
         Assert.Equal("Lunch", Assert.Single(before!.Events).Title);
         Assert.Equal(mode == "Direct" ? null : Explainer.PayerNote, Assert.Single(before.Transfers).Note);
 
-        foreach (var transfer in plan.Transfers)
-            await Create<Repayment>($"{url}/repayments", new { transfer.FromId, transfer.ToId, transfer.Amount, date });
+        var saved = await client.PostAsJsonAsync($"{url}/settlements/finalise", new { mode, plan.PreviewVersion });
+        saved.EnsureSuccessStatusCode();
 
         var final = await client.GetFromJsonAsync<BalanceResponse[]>($"{url}/balances");
         Assert.Equal([an, binh, chi, dung, em], final!.Select(b => b.MemberId));
         Assert.All(final!, b => Assert.Equal(0m, b.Balance));
         Assert.Empty((await client.GetFromJsonAsync<SettlementResponse>(suggestions))!.Transfers);
-        var after = await client.GetFromJsonAsync<Explanation>(explanationUrl);
+        var after = await client.GetFromJsonAsync<ExplanationResponse>(explanationUrl);
         Assert.Equal(0m, after!.Balance);
-        Assert.Equal(20m, Assert.Single(after.Repayments).Amount);
+        Assert.Empty(after.Events);
         Assert.Empty(after.Transfers);
     }
 }

@@ -8,4 +8,5 @@ public class MembershipRow
     public int UserId { get; set; }
     public UserRow User { get; set; } = null!;
     public required string Name { get; set; }
+    public DateTimeOffset? FirstFinancialUseAt { get; set; }
 }

@@ -1,8 +1,13 @@
 @base = http://localhost:5267
 
+### Obtain a token using the signed-in session cookie
+# @name csrf
+GET {{base}}/api/auth/csrf
+
 ### Create a group
 # @name trip
 POST {{base}}/groups
+X-CSRF-TOKEN: {{csrf.response.body.$.token}}
 Content-Type: application/json
 
 {"name":"Trip"}
@@ -16,6 +21,7 @@ GET {{base}}/groups/{{trip.response.body.$.id}}
 ### Add a member
 # @name member
 POST {{base}}/groups/{{trip.response.body.$.id}}/members
+X-CSRF-TOKEN: {{csrf.response.body.$.token}}
 Content-Type: application/json
 
 {"name":"An"}
@@ -28,6 +34,7 @@ GET {{base}}/groups/{{trip.response.body.$.id}}/members/{{member.response.body.$
 
 ### Duplicate name (409)
 POST {{base}}/groups
+X-CSRF-TOKEN: {{csrf.response.body.$.token}}
 Content-Type: application/json
 
 {"name":"trip"}
@@ -38,6 +45,7 @@ GET {{base}}/groups/0
 ### Add a second member
 # @name binh
 POST {{base}}/groups/{{trip.response.body.$.id}}/members
+X-CSRF-TOKEN: {{csrf.response.body.$.token}}
 Content-Type: application/json
 
 {"name":"Binh"}
@@ -45,6 +53,7 @@ Content-Type: application/json
 ### Record lunch
 # @name lunch
 POST {{base}}/groups/{{trip.response.body.$.id}}/events
+X-CSRF-TOKEN: {{csrf.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -66,25 +75,18 @@ GET {{base}}/groups/{{trip.response.body.$.id}}/events/{{lunch.response.body.$.i
 GET {{base}}/groups/{{trip.response.body.$.id}}/balances
 
 ### Suggested transfers (also try Simplified)
+# @name preview
 GET {{base}}/groups/{{trip.response.body.$.id}}/settlements?mode=Direct
 
-### Record a partial repayment once
-# @name repayment
-POST {{base}}/groups/{{trip.response.body.$.id}}/repayments
+### Finalise the reviewed version as creator
+POST {{base}}/groups/{{trip.response.body.$.id}}/settlements/finalise
+X-CSRF-TOKEN: {{csrf.response.body.$.token}}
 Content-Type: application/json
 
-{
-  "fromId": {{binh.response.body.$.id}},
-  "toId": {{member.response.body.$.id}},
-  "amount": 20,
-  "date": "2026-12-18"
-}
+{"mode":"Direct","previewVersion":"{{preview.response.body.$.previewVersion}}"}
 
-### Read the recorded repayment
-GET {{base}}/groups/{{trip.response.body.$.id}}/repayments/{{repayment.response.body.$.id}}
+### Frozen result
+GET {{base}}/groups/{{trip.response.body.$.id}}/settlements/latest
 
-### Binh's explanation after repayment
-GET {{base}}/groups/{{trip.response.body.$.id}}/members/{{binh.response.body.$.id}}/explanation
-
-### Optional: remove lunch (does not reverse the repayment)
-DELETE {{base}}/groups/{{trip.response.body.$.id}}/events/{{lunch.response.body.$.id}}
+### Active balances across joined groups
+GET {{base}}/api/dashboard

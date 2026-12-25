@@ -30,6 +30,12 @@ public class GuestMigrationTests
                 INSERT INTO groups (id, name, mode) VALUES (30, 'Trip', 'Simplified');
                 INSERT INTO memberships (id, group_id, user_id, name) VALUES
                     (40, 30, 10, 'Alice'), (50, 30, 20, 'Bob');
+                INSERT INTO events (id, group_id, title, date, total, split)
+                    VALUES (60, 30, 'Legacy', '2026-01-01', 12.34, 'Equal');
+                INSERT INTO event_payments (event_id, membership_id, amount) VALUES (60, 40, 12.34);
+                INSERT INTO event_participants (event_id, membership_id, value) VALUES (60, 50, 0);
+                INSERT INTO settlements (group_id, from_membership_id, to_membership_id, amount, date)
+                    VALUES (30, 50, 40, 5.67, '2026-01-02');
                 """);
         }
 
@@ -45,6 +51,13 @@ public class GuestMigrationTests
         Assert.False(await db.GuestSessions.AnyAsync());
         var group = await db.Groups.Include(g => g.Memberships).SingleAsync(g => g.Id == 30);
         Assert.Null(group.CreatorUserId);
+        Assert.True(group.RequiresReconciliation);
+        Assert.NotNull(group.CurrencyLockedAt);
+        Assert.All(group.Memberships, m => Assert.NotNull(m.FirstFinancialUseAt));
+        Assert.Equal(5.67m, (await db.Settlements.SingleAsync()).Amount);
+        var original = await db.Events.SingleAsync();
+        Assert.False(original.IsAccountedFor);
+        Assert.Equal(12.34m, original.Total);
         Assert.Equal([(40, 10), (50, 20)], group.Memberships.OrderBy(m => m.Id).Select(m => (m.Id, m.UserId)));
     }
 }

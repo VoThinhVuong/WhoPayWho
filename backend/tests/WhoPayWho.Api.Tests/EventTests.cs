@@ -19,7 +19,8 @@ public class EventTests(PostgresFixture postgres) : IClassFixture<PostgresFixtur
 
         async Task<int> Add(string url, string name)
         {
-            var response = await client.PostAsJsonAsync(url, new { name });
+            object request = url == "/groups" ? new { name, currency = "USD" } : new { name };
+            var response = await client.PostAsJsonAsync(url, request);
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
         }

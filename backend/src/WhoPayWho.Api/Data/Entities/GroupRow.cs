@@ -11,4 +11,10 @@ public class GroupRow
     public List<MembershipRow> Memberships { get; set; } = [];
     public List<EventRow> Events { get; set; } = [];
     public List<SettlementRow> Settlements { get; set; } = [];
+    public Currency Currency { get; set; } = Currency.VND;
+    public DateTimeOffset? CurrencyLockedAt { get; set; }
+    public long CalculationVersion { get; set; }
+    public string? LatestSettlement { get; set; }
+    public DateTimeOffset? SettledAt { get; set; }
+    public bool RequiresReconciliation { get; set; }
 }

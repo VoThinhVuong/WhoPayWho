@@ -26,6 +26,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     {
         builder.Properties<decimal>().HavePrecision(18, 2);
         builder.Properties<SplitMethod>().HaveConversion<string>();
+        builder.Properties<Currency>().HaveConversion<string>();
         builder.Properties<SettlementMode>().HaveConversion<string>();
     }
 
@@ -62,6 +63,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         model.Entity<GroupRow>(group =>
         {
+            group.Property(g => g.LatestSettlement).HasColumnType("jsonb");
             group.Property(g => g.Name).UseCollation(IgnoreCase);
             group.HasIndex(g => g.Name).IsUnique();
             // Explicit, because EF would expect "GroupRowId" and silently add that as a second column.
@@ -83,6 +85,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             outingEvent.HasMany(e => e.Payments).WithOne().HasForeignKey(p => p.EventId);
             outingEvent.HasMany(e => e.Participants).WithOne().HasForeignKey(s => s.EventId);
             outingEvent.HasMany(e => e.Items).WithOne().HasForeignKey(i => i.EventId);
+            outingEvent.Property(e => e.IsAccountedFor).HasDefaultValue(false);
             outingEvent.ToTable(t => t.HasCheckConstraint("ck_events_total", "total <> 0"));
         });
 

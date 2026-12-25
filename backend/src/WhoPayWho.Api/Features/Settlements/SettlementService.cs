@@ -1,3 +1,5 @@
+﻿using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using WhoPayWho.Api.Data;
 using WhoPayWho.Api.Data.Entities;
@@ -8,49 +10,86 @@ namespace WhoPayWho.Api.Features.Settlements;
 
 public sealed class SettlementService(AppDbContext db) : ISettlementService
 {
-    public async Task<Group?> Load(int groupId, SettlementMode? mode, CancellationToken ct)
+    private static readonly JsonSerializerOptions SnapshotJson = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter<SplitMethod>() }
+    };
+
+    internal IQueryable<GroupRow> ActiveRows() => db.Groups.AsSplitQuery()
+        .Include(g => g.Memberships)
+        .Include(g => g.Events.Where(e => !e.IsAccountedFor)).ThenInclude(e => e.Payments)
+        .Include(g => g.Events.Where(e => !e.IsAccountedFor)).ThenInclude(e => e.Participants)
+        .Include(g => g.Events.Where(e => !e.IsAccountedFor)).ThenInclude(e => e.Items);
+
+    public static Group ActiveGroup(GroupRow row, SettlementMode? mode = null)
     {
         if (mode.HasValue && !Enum.IsDefined(mode.Value))
             throw new DomainException("Mode must be Simplified or Direct.");
-        var row = await db.Groups.AsNoTracking().AsSplitQuery()
-            .Include(g => g.Memberships).Include(g => g.Settlements)
-            .Include(g => g.Events).ThenInclude(e => e.Payments)
-            .Include(g => g.Events).ThenInclude(e => e.Participants)
-            .Include(g => g.Events).ThenInclude(e => e.Items)
-            .SingleOrDefaultAsync(g => g.Id == groupId, ct);
-        if (row is null) return null;
         return new Group(row.Id, row.Name,
             [.. row.Memberships.OrderBy(m => m.Id).Select(m => new Member(m.Id, m.Name))],
-            [.. row.Events.OrderBy(e => e.Id).Select(e => e.ToEvent())], mode ?? row.Mode)
-        {
-            Repayments = [.. row.Settlements.OrderBy(s => s.Id).Select(ToRepayment)]
-        };
+            [.. row.Events.Where(e => !e.IsAccountedFor).OrderBy(e => e.Date).ThenBy(e => e.Id).Select(e => e.ToEvent())],
+            mode ?? row.Mode) { Currency = row.Currency };
     }
 
-    public async Task<Repayment?> Record(int groupId, CreateRepaymentRequest request, CancellationToken ct)
+    public async Task<Group> Load(int groupId, SettlementMode? mode, CancellationToken ct) =>
+        ActiveGroup(await ActiveRows().AsNoTracking().SingleAsync(g => g.Id == groupId, ct), mode);
+
+    public async Task<SettlementResponse> Preview(int groupId, SettlementMode? mode, CancellationToken ct)
     {
-        var members = await db.Groups.Where(g => g.Id == groupId)
-            .Select(g => g.Memberships.Select(m => new Member(m.Id, m.Name)).ToList())
-            .SingleOrDefaultAsync(ct);
-        if (members is null) return null;
-        var payment = new Repayment(0, request.FromId, request.ToId, request.Amount, request.Date);
-        payment.Validate(members);
-        if (payment.Amount >= 10_000_000_000_000_000m)
-            throw new DomainException("Amounts must have at most 16 digits before the decimal point.");
-        var row = new SettlementRow
-        {
-            GroupId = groupId, FromMembershipId = payment.FromId, ToMembershipId = payment.ToId,
-            Amount = payment.Amount, Date = payment.Date
-        };
-        db.Settlements.Add(row);
-        await db.SaveChangesAsync(ct);
-        return ToRepayment(row);
+        var row = await ActiveRows().AsNoTracking().SingleAsync(g => g.Id == groupId, ct);
+        return Preview(ActiveGroup(row, mode), row.CalculationVersion);
     }
 
-    public async Task<Repayment?> GetRepayment(int groupId, int id, CancellationToken ct) =>
-        await db.Settlements.AsNoTracking().SingleOrDefaultAsync(s => s.GroupId == groupId && s.Id == id, ct)
-            is { } row ? ToRepayment(row) : null;
+    private static SettlementResponse Preview(Group group, long version)
+    {
+        var transfers = Explainer.SettlerFor(group.Mode).Settle(group);
+        var note = group.Mode == SettlementMode.Direct && group.Events.Any(e => e.Payments.Count > 1)
+            ? "With several payers, a fixed matching order determines who pays whom. Other matches can be equally fair."
+            : null;
+        return new(group.Mode.ToString(), group.Currency.ToString(), [.. group.Events.Select(e => e.Id)],
+            transfers, note, $"{group.Id}:{group.Mode}:{version}");
+    }
 
-    private static Repayment ToRepayment(SettlementRow row) =>
-        new(row.Id, row.FromMembershipId, row.ToMembershipId, row.Amount, row.Date);
+    public static ExplanationResponse Explain(Group group, int memberId)
+    {
+        var result = Explainer.Explain(group, memberId);
+        decimal running = 0;
+        var lines = result.Events.Select(e => new ExplanationLine(e.EventId, e.Title, e.Date,
+            e.Paid, e.Share, e.Net, e.Items, running += e.Net)).ToArray();
+        return new(result.Member, lines, result.Balance, result.Transfers);
+    }
+
+    // The group endpoint filter holds the group lock until the version increment commits.
+    public async Task<SettlementSnapshot?> Finalise(int groupId, int userId, FinaliseRequest request, CancellationToken ct)
+    {
+        var row = await ActiveRows().SingleAsync(g => g.Id == groupId, ct);
+        if (row.CreatorUserId != userId) return null;
+        var mode = request.Mode switch
+        {
+            "Direct" => SettlementMode.Direct,
+            "Simplified" => SettlementMode.Simplified,
+            _ => throw new DomainException("Mode must be Simplified or Direct.")
+        };
+        var group = ActiveGroup(row, mode);
+        var preview = Preview(group, row.CalculationVersion);
+        if (preview.PreviewVersion != request.PreviewVersion || group.Events.Count == 0)
+            throw new ConflictException("The preview has changed or contains no events. Refresh the preview.");
+
+        var snapshot = new SettlementSnapshot(1, DateTimeOffset.UtcNow, preview, group.Events,
+            [.. group.Members.Select(m => Explain(group, m.Id))]);
+        row.LatestSettlement = JsonSerializer.Serialize(snapshot, SnapshotJson);
+        row.SettledAt = snapshot.SettledAt;
+        foreach (var e in row.Events) e.IsAccountedFor = true;
+        await db.SaveChangesAsync(ct);
+        return snapshot;
+    }
+
+    public async Task<SettlementSnapshot?> Latest(int groupId, CancellationToken ct) =>
+        ReadSnapshot(await db.Groups.Where(g => g.Id == groupId).Select(g => g.LatestSettlement).SingleAsync(ct));
+
+    private static SettlementSnapshot? ReadSnapshot(string? json) =>
+        json is null ? null : JsonSerializer.Deserialize<SettlementSnapshot>(json, SnapshotJson);
+
+    public static bool ContainsMember(string? latestSettlement, int memberId) =>
+        ReadSnapshot(latestSettlement)?.Explanations.Any(e => e.Member.Id == memberId) == true;
 }

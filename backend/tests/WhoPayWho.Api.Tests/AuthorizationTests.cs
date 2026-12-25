@@ -26,7 +26,7 @@ public class AuthorizationTests(PostgresFixture postgres) : IClassFixture<Postgr
         Assert.Empty((await bob.GetFromJsonAsync<GroupResponse[]>("/groups"))!);
         Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync("/groups")).StatusCode);
         foreach (var suffix in new[] { "", "/members", "/members/1", "/events", "/events/1",
-            "/balances", "/settlements", "/members/1/explanation", "/repayments/1" })
+            "/balances", "/settlements", "/members/1/explanation", "/settlements/latest" })
         {
             Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync(url + suffix)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await bob.GetAsync(url + suffix)).StatusCode);
@@ -40,10 +40,10 @@ public class AuthorizationTests(PostgresFixture postgres) : IClassFixture<Postgr
         Assert.Equal(HttpStatusCode.BadRequest, (await alice.DeleteAsync(url + "/events/1")).StatusCode);
 
         await using var db = postgres.NewContext();
-        db.Memberships.Add(new MembershipRow { GroupId = group.Id, UserId = bobId, Name = "Robert" });
+        var linked = db.Memberships.Add(new MembershipRow { GroupId = group.Id, UserId = bobId, Name = "Robert" });
         await db.SaveChangesAsync();
-        Assert.Equal(group with { IsCreator = false }, Assert.Single((await bob.GetFromJsonAsync<GroupResponse[]>("/groups"))!));
-        Assert.Equal(group with { IsCreator = false }, await bob.GetFromJsonAsync<GroupResponse>(url));
+        Assert.Equal(group with { IsCreator = false, MyMembershipId = linked.Entity.Id }, Assert.Single((await bob.GetFromJsonAsync<GroupResponse[]>("/groups"))!));
+        Assert.Equal(group with { IsCreator = false, MyMembershipId = linked.Entity.Id }, await bob.GetFromJsonAsync<GroupResponse>(url));
         Assert.Equal(HttpStatusCode.Created, (await bob.PostAsJsonAsync(url + "/members", guest)).StatusCode);
     }
 }

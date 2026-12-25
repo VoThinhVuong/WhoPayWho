@@ -24,16 +24,9 @@ public static class GroupEndpoints
         });
 
         var member = groups.MapGroup("/{groupId:int}");
-        member.AddEndpointFilter(async (invocation, next) =>
-        {
-            var http = invocation.HttpContext;
-            var db = http.RequestServices.GetRequiredService<AppDbContext>();
-            var userId = UserId(http.User);
-            var groupId = int.Parse(http.Request.RouteValues["groupId"]!.ToString()!);
-            if (!await db.Memberships.AnyAsync(m => m.GroupId == groupId && m.UserId == userId, http.RequestAborted))
-                return Results.NotFound();
-            return await next(invocation);
-        });
+        member.AddEndpointFilter(GroupAccess.Invoke);
+        member.MapManagement();
+        app.MapDashboard();
         member.MapMembers();
         member.MapMemberClaims();
         member.MapEvents();
@@ -47,7 +40,7 @@ public static class GroupEndpoints
                 await service.Group(groupId, UserId(user), ct) is { } group ? TypedResults.Ok(group) : TypedResults.NotFound())
             .WithSummary("Get one group and its settlement mode.");
 
-        groups.MapPost("", async (ClaimsPrincipal user, CreateNameRequest request, IGroupService service, CancellationToken ct) =>
+        groups.MapPost("", async (ClaimsPrincipal user, CreateGroupRequest request, IGroupService service, CancellationToken ct) =>
         {
             var group = await service.CreateGroup(request, UserId(user), user.Identity!.Name!, ct);
             return TypedResults.Created($"/groups/{group.Id}", group);

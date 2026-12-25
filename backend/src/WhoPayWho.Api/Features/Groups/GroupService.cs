@@ -10,20 +10,29 @@ public sealed class GroupService(AppDbContext db) : IGroupService
     private IQueryable<GroupResponse> GroupRows(int userId, int? id = null) => db.Groups
         .Where(g => id == null || g.Id == id)
         .Where(g => g.Memberships.Any(m => m.UserId == userId)).OrderBy(g => g.Id)
-        .Select(g => new GroupResponse(g.Id, g.Name, g.Mode.ToString(), g.CreatorUserId == userId));
+        .Select(g => new GroupResponse(g.Id, g.Name, g.Mode.ToString(), g.CreatorUserId == userId,
+            g.Memberships.Single(m => m.UserId == userId).Id,
+            g.RequiresReconciliation ? null : g.Currency.ToString(), g.RequiresReconciliation));
 
     public Task<List<GroupResponse>> Groups(int userId, CancellationToken ct) => GroupRows(userId).ToListAsync(ct);
 
     public Task<GroupResponse?> Group(int id, int userId, CancellationToken ct) =>
         GroupRows(userId, id).SingleOrDefaultAsync(ct);
 
-    public async Task<GroupResponse> CreateGroup(CreateNameRequest request, int userId, string name, CancellationToken ct)
+    internal static Currency ParseCurrency(string currency) => currency switch
     {
-        var group = new GroupRow { CreatorUserId = userId, Name = Book.RequireName(request.Name) };
+        "VND" => Currency.VND,
+        "USD" => Currency.USD,
+        _ => throw new DomainException("Currency must be VND or USD.")
+    };
+
+    public async Task<GroupResponse> CreateGroup(CreateGroupRequest request, int userId, string name, CancellationToken ct)
+    {
+        var group = new GroupRow { Currency = ParseCurrency(request.Currency), CreatorUserId = userId, Name = Book.RequireName(request.Name) };
         group.Memberships.Add(new MembershipRow { UserId = userId, Name = name });
         db.Groups.Add(group);
         await db.SaveChangesAsync(ct);
-        return new(group.Id, group.Name, group.Mode.ToString(), true);
+        return new(group.Id, group.Name, group.Mode.ToString(), true, group.Memberships.Single().Id, group.Currency.ToString(), false);
     }
 
     public Task<List<MemberResponse>?> Members(int groupId, CancellationToken ct) =>

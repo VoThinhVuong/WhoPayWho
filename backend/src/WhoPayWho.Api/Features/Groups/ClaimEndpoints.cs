@@ -78,7 +78,7 @@ public static class ClaimEndpoints
         claims.MapPost("/confirm", Confirm).RequireAuthorization();
     }
 
-    // All mutations lock the same membership first, including concurrent reissues and redemptions.
+    // All mutations lock the group before this membership, including concurrent reissues and redemptions.
     private static Task<MembershipRow?> LockMember(AppDbContext db, int id, int groupId, CancellationToken ct) =>
         db.Memberships.FromSql($"SELECT * FROM memberships WHERE id = {id} AND group_id = {groupId} FOR UPDATE")
             .SingleOrDefaultAsync(ct);
@@ -86,7 +86,6 @@ public static class ClaimEndpoints
     private static async Task<IResult> ChangeLink(int groupId, int memberId, int creator, bool revoke,
         AppDbContext db, CancellationToken ct)
     {
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
         var member = await LockMember(db, memberId, groupId, ct);
         if (member == null || !await db.Users.AnyAsync(u => u.Id == member.UserId && u.Kind == "Placeholder", ct))
             return Results.NotFound();
@@ -96,7 +95,6 @@ public static class ClaimEndpoints
             .ExecuteUpdateAsync(set => set.SetProperty(c => c.RevokedAt, now), ct);
         if (revoke)
         {
-            await tx.CommitAsync(ct);
             return Results.NoContent();
         }
 
@@ -108,7 +106,6 @@ public static class ClaimEndpoints
         };
         db.MembershipClaims.Add(claim);
         await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
         return Results.Ok(new { Token = token, claim.ExpiresAt });
     }
 
@@ -166,12 +163,15 @@ public static class ClaimEndpoints
         if (spot == null || spot.ClaimId != input.ClaimId) return Invalid();
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var group = await GroupAccess.Lock(db, spot.GroupId, ct);
+        if (group == null) return Invalid();
         var member = await LockMember(db, spot.MemberId, spot.GroupId, ct);
         if (member == null || await Pending(http, db, cache, ct) != spot) return Invalid();
         if (await db.Memberships.AnyAsync(m => m.GroupId == member.GroupId && m.UserId == userId, ct))
             return Duplicate();
 
         var claim = await db.MembershipClaims.SingleAsync(c => c.Id == spot.ClaimId, ct);
+        group.CalculationVersion++;
         member.UserId = userId;
         claim.ConsumedAt = DateTime.UtcNow;
         claim.ConsumedByUserId = userId;

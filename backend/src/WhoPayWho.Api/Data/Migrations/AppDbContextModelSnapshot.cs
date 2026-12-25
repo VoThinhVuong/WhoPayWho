@@ -140,6 +140,12 @@ namespace WhoPayWho.Api.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("group_id");
 
+                    b.Property<bool>("IsAccountedFor")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_accounted_for");
+
                     b.Property<string>("Split")
                         .IsRequired()
                         .HasColumnType("text")
@@ -221,9 +227,26 @@ namespace WhoPayWho.Api.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<long>("CalculationVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("calculation_version");
+
                     b.Property<int?>("CreatorUserId")
                         .HasColumnType("integer")
                         .HasColumnName("creator_user_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTimeOffset?>("CurrencyLockedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("currency_locked_at");
+
+                    b.Property<string>("LatestSettlement")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("latest_settlement");
 
                     b.Property<string>("Mode")
                         .IsRequired()
@@ -235,6 +258,14 @@ namespace WhoPayWho.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("name")
                         .UseCollation("ignore_case");
+
+                    b.Property<bool>("RequiresReconciliation")
+                        .HasColumnType("boolean")
+                        .HasColumnName("requires_reconciliation");
+
+                    b.Property<DateTimeOffset?>("SettledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("settled_at");
 
                     b.HasKey("Id")
                         .HasName("pk_groups");
@@ -370,6 +401,10 @@ namespace WhoPayWho.Api.Data.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset?>("FirstFinancialUseAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_financial_use_at");
 
                     b.Property<int>("GroupId")
                         .HasColumnType("integer")

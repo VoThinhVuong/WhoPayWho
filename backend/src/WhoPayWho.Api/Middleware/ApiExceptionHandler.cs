@@ -11,6 +11,7 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : I
     {
         var (status, detail) = exception switch
         {
+            ConflictException error => (409, error.Message),
             DomainException error => (400, error.Message),
             DbUpdateException { InnerException: PostgresException
                 { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ix_groups_name" } }

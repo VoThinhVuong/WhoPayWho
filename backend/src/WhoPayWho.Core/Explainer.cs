@@ -30,7 +30,7 @@ public static class Explainer
         foreach (var e in group.Events)
         {
             var paid = e.Payments.Where(p => p.MemberId == memberId).Sum(p => p.Amount);
-            if (!ShareCalculator.Shares(e).TryGetValue(memberId, out var share) && paid == 0) continue;
+            if (!ShareCalculator.Shares(e, group.Currency).TryGetValue(memberId, out var share) && paid == 0) continue;
             var items = e.Itemization?.Items.Where(i => i.MemberId == memberId).ToList() ?? [];
             lines.Add(new EventLine(e.Id, e.Title, e.Date, paid, share, paid - share, items));
         }

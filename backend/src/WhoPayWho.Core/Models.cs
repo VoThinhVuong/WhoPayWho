@@ -4,6 +4,18 @@ public enum SplitMethod { Equal, Exact, Percentage, Proportional, Itemized }
 
 public enum SettlementMode { Simplified, Direct }
 
+public enum Currency { USD, VND }
+
+internal static class CurrencyRules
+{
+    public static int DecimalPlaces(this Currency currency) => currency switch
+    {
+        Currency.USD => 2,
+        Currency.VND => 0,
+        _ => throw new DomainException("Unsupported currency.")
+    };
+}
+
 public record Member(int Id, string Name);
 
 public record Payment(int MemberId, decimal Amount);
@@ -34,6 +46,8 @@ public record Group(
     IReadOnlyList<Event> Events,
     SettlementMode Mode = SettlementMode.Simplified)
 {
+    // Older CLI files have no currency and use cents.
+    public Currency Currency { get; init; } = Currency.USD;
     public IReadOnlyList<Repayment> Repayments { get; init; } = [];
 }
 

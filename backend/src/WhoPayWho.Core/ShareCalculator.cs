@@ -1,13 +1,15 @@
+using System.Numerics;
+
 namespace WhoPayWho.Core;
 
 public static class ShareCalculator
 {
     // Share per member for one event. Covering members appear even if they did not participate.
-    public static IReadOnlyDictionary<int, decimal> Shares(Event e)
+    public static IReadOnlyDictionary<int, decimal> Shares(Event e, Currency currency = Currency.USD)
     {
         var shares = e.Split == SplitMethod.Exact
             ? e.Participants.ToDictionary(p => p.MemberId, p => p.Value)
-            : SplitByWeight(e);
+            : SplitByWeight(e, currency.DecimalPlaces() == 0 ? 1m : 100m);
 
         foreach (var p in e.Participants.Where(p => p.CoveredBy is not null))
         {
@@ -18,45 +20,44 @@ public static class ShareCalculator
         return shares;
     }
 
-    private static Dictionary<int, decimal> SplitByWeight(Event e)
+    private static Dictionary<int, decimal> SplitByWeight(Event e, decimal scale)
     {
         var sign = Math.Sign(e.Total);
-        var totalCents = (Int128)ToCents(Math.Abs(e.Total));
+        var totalUnits = (long)(Math.Abs(e.Total) * scale);
         var weights = e.Split switch
         {
-            SplitMethod.Equal => e.Participants.ToDictionary(p => p.MemberId, _ => 1L),
-            SplitMethod.Itemized => ItemizedWeights(e.Itemization!, e.Participants),
-            _ => e.Participants.ToDictionary(p => p.MemberId, p => ToCents(p.Value)),
+            SplitMethod.Equal => e.Participants.ToDictionary(p => p.MemberId, _ => BigInteger.One),
+            SplitMethod.Itemized => ItemizedWeights(e.Itemization!, e.Participants, scale),
+            SplitMethod.Percentage => e.Participants.ToDictionary(p => p.MemberId, p => (BigInteger)(p.Value * 100m)),
+            _ => e.Participants.ToDictionary(p => p.MemberId, p => (BigInteger)(p.Value * scale)),
         };
-        Int128 weightSum = weights.Values.Sum();
+        var weightSum = weights.Values.Aggregate(BigInteger.Zero, (sum, weight) => sum + weight);
 
-        var cents = new Dictionary<int, long>();
-        var remainders = new Dictionary<int, Int128>();
+        var units = new Dictionary<int, long>();
+        var remainders = new Dictionary<int, BigInteger>();
         foreach (var (id, weight) in weights)
         {
-            var product = totalCents * weight;
-            cents[id] = (long)(product / weightSum);
+            var product = totalUnits * weight;
+            units[id] = (long)(product / weightSum);
             remainders[id] = product % weightSum;
         }
 
-        var leftover = (long)totalCents - cents.Values.Sum();
+        var leftover = totalUnits - units.Values.Sum();
         foreach (var id in remainders.OrderByDescending(r => r.Value).ThenBy(r => r.Key).Take((int)leftover).Select(r => r.Key))
-            cents[id]++;
+            units[id]++;
 
-        return cents.ToDictionary(c => c.Key, c => sign * c.Value / 100m);
+        return units.ToDictionary(c => c.Key, c => sign * c.Value / scale);
     }
 
     // Each member's pre-charge subtotal (own items plus an equal part of the shared rest), times the sharer count
-    // so the equal part stays whole cents.
-    private static Dictionary<int, long> ItemizedWeights(Itemization it, IReadOnlyList<Participant> sharers)
+    // so the equal part stays whole units.
+    private static Dictionary<int, BigInteger> ItemizedWeights(Itemization it, IReadOnlyList<Participant> sharers, decimal scale)
     {
         var n = Math.Max(sharers.Count, 1);
-        var shared = ToCents(it.Subtotal) - it.Items.Sum(i => ToCents(i.Amount));
+        var shared = (BigInteger)((it.Subtotal - it.Items.Sum(i => i.Amount)) * scale);
         var weights = sharers.ToDictionary(p => p.MemberId, _ => shared);
         foreach (var item in it.Items)
-            weights[item.MemberId] = weights.GetValueOrDefault(item.MemberId) + ToCents(item.Amount) * n;
+            weights[item.MemberId] = weights.GetValueOrDefault(item.MemberId) + (BigInteger)(item.Amount * scale) * n;
         return weights;
     }
-
-    private static long ToCents(decimal value) => (long)(value * 100);
 }

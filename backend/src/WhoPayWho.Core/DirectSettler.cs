@@ -7,7 +7,7 @@ public class DirectSettler : ISettler
     {
         var owed = new Dictionary<(int From, int To), decimal>();
         foreach (var e in group.Events)
-            foreach (var t in GreedySettler.Match(BalanceCalculator.EventNets(e)))
+            foreach (var t in GreedySettler.Match(BalanceCalculator.EventNets(e, group.Currency)))
                 owed[(t.FromId, t.ToId)] = owed.GetValueOrDefault((t.FromId, t.ToId)) + t.Amount;
 
         // A payment offsets the debt for this pair; any excess reverses it.

@@ -34,7 +34,7 @@ public record Book(IReadOnlyList<Group> Groups)
     public Book AddEvent(string groupName, Event e)
     {
         var group = FindGroup(groupName);
-        var errors = EventValidator.Validate(group.Members, e);
+        var errors = EventValidator.Validate(group.Members, e, group.Currency);
         if (errors.Count > 0) throw new DomainException(errors);
         var id = group.Events.Count == 0 ? 1 : group.Events.Max(x => x.Id) + 1;
         return Replace(group with { Events = [.. group.Events, e with { Id = id }] });

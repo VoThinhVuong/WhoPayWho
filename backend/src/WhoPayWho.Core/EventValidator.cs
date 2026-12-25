@@ -2,22 +2,28 @@ namespace WhoPayWho.Core;
 
 public static class EventValidator
 {
-    public static IReadOnlyList<string> Validate(IReadOnlyList<Member> members, Event e)
+    public static IReadOnlyList<string> Validate(IReadOnlyList<Member> members, Event e, Currency currency = Currency.USD)
     {
         var errors = new List<string>();
+        var places = currency.DecimalPlaces();
+        void CheckAmount(decimal value, string field)
+        {
+            if (decimal.Round(value, places) != value)
+                errors.Add(places == 0 ? $"{field} must be whole VND." : $"{field} has more than {places} decimal places.");
+        }
         var memberIds = members.Select(m => m.Id).ToHashSet();
         string Name(int id) => members.FirstOrDefault(m => m.Id == id)?.Name ?? $"member {id}";
         var sign = Math.Sign(e.Total);
 
         if (string.IsNullOrWhiteSpace(e.Title)) errors.Add("Title is required.");
         if (e.Total == 0) errors.Add("Total must not be zero.");
-        if (!HasTwoDecimals(e.Total)) errors.Add("Total has more than 2 decimal places.");
+        CheckAmount(e.Total, "Total");
 
         if (e.Payments.Count == 0) errors.Add("At least one payer is required.");
         foreach (var p in e.Payments)
         {
             if (!memberIds.Contains(p.MemberId)) errors.Add($"Payer {Name(p.MemberId)} is not a group member.");
-            if (!HasTwoDecimals(p.Amount)) errors.Add($"Payment by {Name(p.MemberId)} has more than 2 decimal places.");
+            CheckAmount(p.Amount, $"Payment by {Name(p.MemberId)}");
             if (Math.Sign(p.Amount) != sign) errors.Add($"Payment by {Name(p.MemberId)} must have the same sign as the total.");
         }
         if (HasDuplicates(e.Payments.Select(p => p.MemberId))) errors.Add("A payer is listed more than once.");
@@ -27,7 +33,11 @@ public static class EventValidator
         foreach (var p in e.Participants)
         {
             if (!memberIds.Contains(p.MemberId)) errors.Add($"Participant {Name(p.MemberId)} is not a group member.");
-            if (!HasTwoDecimals(p.Value)) errors.Add($"Value for {Name(p.MemberId)} has more than 2 decimal places.");
+            if (e.Split == SplitMethod.Percentage)
+            {
+                if (!HasTwoDecimals(p.Value)) errors.Add($"Percentage for {Name(p.MemberId)} has more than 2 decimal places.");
+            }
+            else CheckAmount(p.Value, $"Value for {Name(p.MemberId)}");
         }
         if (HasDuplicates(e.Participants.Select(p => p.MemberId))) errors.Add("A participant is listed more than once.");
 
@@ -51,7 +61,7 @@ public static class EventValidator
                 break;
             case SplitMethod.Itemized:
                 if (values.Any(v => v != 0)) errors.Add("People sharing the rest take no values.");
-                ValidateItemization(e, memberIds, Name, errors);
+                ValidateItemization(e, memberIds, Name, CheckAmount, errors);
                 break;
         }
         if (e.Split != SplitMethod.Itemized && e.Itemization is not null) errors.Add("Only an itemized split has items.");
@@ -68,7 +78,8 @@ public static class EventValidator
         return errors;
     }
 
-    private static void ValidateItemization(Event e, HashSet<int> memberIds, Func<int, string> name, List<string> errors)
+    private static void ValidateItemization(Event e, HashSet<int> memberIds, Func<int, string> name,
+        Action<decimal, string> checkAmount, List<string> errors)
     {
         if (e.Itemization is not { } it)
         {
@@ -77,12 +88,12 @@ public static class EventValidator
         }
         if (e.Total < 0) errors.Add("A refund cannot be itemized.");
         if (it.Subtotal <= 0) errors.Add("The bill before charges must be more than zero.");
-        if (!HasTwoDecimals(it.Subtotal)) errors.Add("The bill before charges has more than 2 decimal places.");
+        checkAmount(it.Subtotal, "The bill before charges");
         foreach (var item in it.Items)
         {
             if (!memberIds.Contains(item.MemberId)) errors.Add($"Item owner {name(item.MemberId)} is not a group member.");
             if (item.Amount <= 0) errors.Add($"Item for {name(item.MemberId)} must be more than zero.");
-            if (!HasTwoDecimals(item.Amount)) errors.Add($"Item for {name(item.MemberId)} has more than 2 decimal places.");
+            checkAmount(item.Amount, $"Item for {name(item.MemberId)}");
         }
         var shared = it.Subtotal - it.Items.Sum(i => i.Amount);
         if (shared < 0) errors.Add("Personal items add up to more than the bill before charges.");

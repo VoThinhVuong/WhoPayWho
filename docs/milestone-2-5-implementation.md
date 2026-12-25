@@ -1,6 +1,6 @@
 # Milestone 2.5 — API readiness for the group screens
 
-**Planned · follows [Milestone 2](milestone-2-implementation.md) · enables Milestones 3–6**
+**Implemented · follows [Milestone 2](milestone-2-implementation.md) · enables Milestones 3–6**
 
 A member can ask “Who should transfer how much, to whom, and why?” The group leader can save the answer and start a fresh calculation. The app does not track whether anyone sent money.
 
@@ -37,6 +37,8 @@ Alice pays 900,000₫ for herself, Bob and Chi equally. Bob pays 120,000₫ for 
 3. Chi adds a 300,000₫ taxi shared equally. Only the taxi counts. Alice and Bob each owe Chi 100,000₫.
 4. Alice unticks Bob's expense. It re-enters the calculation alongside the taxi. The saved result from step 2 stays intact.
 5. Alice finalises again. The saved result now covers Bob's expense and the taxi. The first snapshot is no longer available.
+
+See the [implementation and migration notes](../lessons/02-5-api.md) for the delivered contracts and operational choices.
 
 ## Proposed implementation
 
@@ -135,9 +137,9 @@ Estimates are human engineering hours for backend implementation, tests, documen
 
 ## Definition of done
 
-- [ ] The acceptance example passes through HTTP for members and a guest creator. Verify both settlement modes, repeat previews, empty selection, manual exclusion and latest-only replacement.
-- [ ] Anonymous callers and outsiders cannot read current or saved results. Ordinary members cannot change selection or finalise. Checked expenses cannot be changed through any write route.
-- [ ] Tests race finalisation against edits, selection changes and a second finalisation. A failed save leaves the previous snapshot and checklist intact.
-- [ ] The latest snapshot remains accurate after source edits or deletion until replaced. Currency locks survive deleting every expense. Dashboard totals reconcile with member explanations.
-- [ ] Run `dotnet test backend/WhoPayWho.slnx` with Docker. From `backend/`, run `dotnet ef migrations has-pending-model-changes --project src/WhoPayWho.Api`. Verify migration fixtures and the generated contract check.
-- [ ] From `frontend/`, run `pnpm build`, `pnpm lint` and `pnpm test`. Hand off working examples and typed contracts to the [screen milestones](architecture.md#sequence).
+- [x] The acceptance example passes through HTTP for members and a guest creator. Verify both settlement modes, repeat previews, empty selection, manual exclusion and latest-only replacement.
+- [x] Anonymous callers and outsiders cannot read current or saved results. Ordinary members cannot change selection or finalise. Checked expenses cannot be changed through any write route.
+- [x] Tests race finalisation against edits, selection changes and a second finalisation. A failed save leaves the previous snapshot and checklist intact.
+- [x] The latest snapshot remains accurate after source edits or deletion until replaced. Currency locks survive deleting every expense. Dashboard totals reconcile with member explanations.
+- [x] Run `dotnet test backend/WhoPayWho.slnx` with Docker. From `backend/`, run `dotnet ef migrations has-pending-model-changes --project src/WhoPayWho.Api`. Verify migration fixtures and the generated contract check.
+- [x] From `frontend/`, run `pnpm build`, `pnpm lint` and `pnpm test`. Hand off working examples and typed contracts to the [screen milestones](architecture.md#sequence).

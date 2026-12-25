@@ -385,11 +385,20 @@ Under `/groups/{groupId}`, GET `/balances`, `/settlements` (suggestions only)
 or `/members/{id}/explanation`. For suggestions and explanations, append
 `?mode=Direct` or `?mode=Simplified` to override the group mode for that read.
 
-POST `/repayments` with `{"fromId":2,"toId":1,"amount":25,"date":"2026-12-23"}`
-using actual membership IDs. Follow `Location` to GET the saved payment.
-Each POST records another payment, even if it exceeds the current debt.
-Deleting an event does not remove repayments. The API records money already
-sent; it does not move money.
+The web API uses whole VND by default. Supply `"currency":"USD"` at group creation for cents.
+The creator may PATCH the name or currency. The first saved event permanently locks currency.
+Group responses include the caller's `myMembershipId`. GET `/api/dashboard` separates credits and debts by currency.
+
+POST the event body to `/events/preview` to check shares. PUT replaces an unchecked event.
+The creator can PATCH `/events/{id}/accounting` with `{"isAccountedFor":true}` to exclude it.
+Unchecking restores it to calculations even if someone already paid outside the app.
+
+GET `/settlements` returns a preview. The creator sends its `mode` and `previewVersion`
+to POST `/settlements/finalise`. Refresh on 409. GET `/settlements/latest` returns the frozen
+result or 204. Only the latest result is retained. The web API no longer records payments.
+
+See [migration and verification](lessons/02-5-api.md) before upgrading an existing database.
+From `frontend/`, run `pnpm contracts` after API changes and `pnpm contracts:check` to verify generated types.
 
 ## Automated tests
 
@@ -419,7 +428,7 @@ backend/WhoPayWho.slnx
   backend/src/WhoPayWho.Cli/             commands, prompts and data.json storage
   backend/src/WhoPayWho.Api/             HTTP endpoints, database schema and migrations
     Features/Events/             event routes, service and request/response types
-    Features/Settlements/        balances, suggestions, repayments and explanations
+    Features/Settlements/        balances, previews, snapshots and explanations
     Features/Groups/             group and member routes, service and request/response types
     Data/Entities/               one class per database table
     Data/Migrations/             EF Core schema history

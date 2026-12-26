@@ -34,10 +34,14 @@ public sealed class SettlementService(AppDbContext db) : ISettlementService
     public async Task<Group> Load(int groupId, SettlementMode? mode, CancellationToken ct) =>
         ActiveGroup(await ActiveRows().AsNoTracking().SingleAsync(g => g.Id == groupId, ct), mode);
 
-    public async Task<SettlementResponse> Preview(int groupId, SettlementMode? mode, CancellationToken ct)
+    public async Task<LiveSettlementResponse> Preview(int groupId, SettlementMode? mode, CancellationToken ct)
     {
         var row = await ActiveRows().AsNoTracking().SingleAsync(g => g.Id == groupId, ct);
-        return Preview(ActiveGroup(row, mode), row.CalculationVersion);
+        var group = ActiveGroup(row, mode);
+        var preview = Preview(group, row.CalculationVersion);
+        return new(preview.Mode, preview.Currency, preview.IncludedEventIds, preview.Transfers,
+            preview.Note, preview.PreviewVersion, group.Members,
+            [.. group.Events.Select(e => new IncludedEventSummary(e.Id, e.Title, e.Date, e.Total))]);
     }
 
     private static SettlementResponse Preview(Group group, long version)

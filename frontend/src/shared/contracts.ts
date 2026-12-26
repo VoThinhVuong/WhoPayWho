@@ -1670,7 +1670,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["SettlementResponse"];
+                        "application/json": components["schemas"]["LiveSettlementResponse"];
                     };
                 };
                 /** @description Bad Request */
@@ -2052,6 +2052,15 @@ export interface components {
         GuestRequest: {
             name: null | string;
         };
+        IncludedEventSummary: {
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            id: number | string;
+            title: string;
+            /** Format: double */
+            total: number | string;
+        };
         Item: {
             /** Format: double */
             amount: number | string;
@@ -2064,6 +2073,16 @@ export interface components {
             items: components["schemas"]["Item"][];
             /** Format: double */
             subtotal: number | string;
+        };
+        LiveSettlementResponse: {
+            currency: string;
+            includedEventIds: (number | string)[];
+            includedEvents: components["schemas"]["IncludedEventSummary"][];
+            members: components["schemas"]["Member"][];
+            mode: string;
+            note: null | string;
+            previewVersion: string;
+            transfers: components["schemas"]["Transfer"][];
         };
         Member: {
             /** Format: int32 */

@@ -9,6 +9,12 @@ public sealed record BalanceResponse(int MemberId, string Name, decimal Balance)
 public sealed record SettlementResponse(string Mode, string Currency, int[] IncludedEventIds,
     IReadOnlyList<Transfer> Transfers, string? Note, string PreviewVersion);
 
+public sealed record IncludedEventSummary(int Id, string Title, DateOnly Date, decimal Total);
+
+public sealed record LiveSettlementResponse(string Mode, string Currency, int[] IncludedEventIds,
+    IReadOnlyList<Transfer> Transfers, string? Note, string PreviewVersion,
+    IReadOnlyList<Member> Members, IncludedEventSummary[] IncludedEvents);
+
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record FinaliseRequest(string Mode, string PreviewVersion);
 

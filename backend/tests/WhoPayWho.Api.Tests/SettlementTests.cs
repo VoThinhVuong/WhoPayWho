@@ -39,10 +39,10 @@ public class SettlementTests(PostgresFixture postgres) : IClassFixture<PostgresF
         participants = members.Select(memberId => new { memberId })
     };
 
-    private static async Task<SettlementResponse> Preview(HttpClient client, string url) =>
-        (await client.GetFromJsonAsync<SettlementResponse>(url + "/settlements"))!;
+    private static async Task<LiveSettlementResponse> Preview(HttpClient client, string url) =>
+        (await client.GetFromJsonAsync<LiveSettlementResponse>(url + "/settlements"))!;
 
-    private static Task<HttpResponseMessage> Finalise(HttpClient client, string url, SettlementResponse plan) =>
+    private static Task<HttpResponseMessage> Finalise(HttpClient client, string url, LiveSettlementResponse plan) =>
         client.PostAsJsonAsync(url + "/settlements/finalise", new { plan.Mode, plan.PreviewVersion });
 
     [Fact]
@@ -75,6 +75,12 @@ public class SettlementTests(PostgresFixture postgres) : IClassFixture<PostgresF
         var plan = await Preview(member, url);
         Assert.Equal("VND", plan.Currency);
         Assert.Equal([second, first], plan.IncludedEventIds);
+        Assert.Equal(people, plan.Members.Select(m => m.Id));
+        Assert.Equal(["Alice", "Bob", "Chi"], plan.Members.Select(m => m.Name));
+        Assert.Equal(
+            [new IncludedEventSummary(second, "Bill", new DateOnly(2026, 12, 9), 120000),
+             new IncludedEventSummary(first, "Bill", new DateOnly(2026, 12, 10), 900000)],
+            plan.IncludedEvents);
         Assert.Equal(2, plan.Transfers.Count);
         Assert.Equal(plan.PreviewVersion, (await Preview(leader, url)).PreviewVersion);
         Assert.Equal(HttpStatusCode.NoContent, (await leader.GetAsync(latest)).StatusCode);
@@ -89,6 +95,7 @@ public class SettlementTests(PostgresFixture postgres) : IClassFixture<PostgresF
         Assert.Equal([560000m, -220000m, -340000m], frozen!.Explanations.Select(e => e.Balance));
         var empty = await Preview(member, url);
         Assert.Empty(empty.IncludedEventIds);
+        Assert.Empty(empty.IncludedEvents);
         Assert.Equal(HttpStatusCode.Conflict, (await Finalise(leader, url, empty)).StatusCode);
         var taxi = await Create(member, url + "/events", Bill(chi, 300000, "2026-12-11", people));
         var current = await Preview(member, url);

@@ -105,11 +105,25 @@ export function groupApi(id: number | string, signal?: AbortSignal) {
     explanation: (member: number, mode: Mode) =>
       call<Schema['ExplanationResponse']>(
         root + '/members/' + member + '/explanation?mode=' + mode,
+        'GET',
+        undefined,
+        signal,
       ),
     transfers: (mode: Mode) =>
-      call<Schema['SettlementResponse']>(root + '/settlements?mode=' + mode),
+      call<Schema['LiveSettlementResponse']>(
+        root + '/settlements?mode=' + mode,
+        'GET',
+        undefined,
+        signal,
+      ),
     finalise: (body: Schema['FinaliseRequest']) =>
       call<Schema['SettlementSnapshot']>(root + '/settlements/finalise', 'POST', body),
-    latest: () => call<Schema['SettlementSnapshot'] | undefined>(root + '/settlements/latest'),
+    latest: () =>
+      call<Schema['SettlementSnapshot'] | undefined>(
+        root + '/settlements/latest',
+        'GET',
+        undefined,
+        signal,
+      ),
   }
 }

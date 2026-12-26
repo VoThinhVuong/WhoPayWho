@@ -1,5 +1,6 @@
 import { QueryClient, useQuery } from '@tanstack/react-query'
 import { ApiError, call, dashboard, groupApi, groups, sessionEvents } from './api'
+import type { components } from './contracts'
 
 export type Session = { id: number; name: string; kind: 'Guest' | 'Registered' }
 type Id = number | string
@@ -60,12 +61,14 @@ function usePrivate<T>(
   load: (signal: AbortSignal) => Promise<T>,
   enabled = true,
   fresh = false,
+  staleTime?: number,
 ) {
   const { data: account } = useAccount()
   return useQuery({
     queryKey: ['groups', account?.id, ...key],
     enabled: !!account && enabled,
     refetchOnMount: fresh ? 'always' : true,
+    ...(staleTime !== undefined && { staleTime }),
     queryFn: ({ signal }) => load(signal),
   })
 }
@@ -94,4 +97,39 @@ export function useEvent(id: string, eventId: string) {
     !!eventId,
     true,
   )
+}
+
+export function useSettlement(groupId: string, mode: 'Direct' | 'Simplified', enabled = true) {
+  return usePrivate(
+    [groupId, 'settlements', 'preview', mode],
+    (signal) => groupApi(groupId, signal).transfers(mode),
+    enabled,
+    true,
+    0,
+  )
+}
+
+function latestSettlementKey(groupId: string) {
+  return [groupId, 'settlements', 'latest']
+}
+
+export function useLatestSettlement(groupId: string, enabled = true) {
+  return usePrivate(
+    latestSettlementKey(groupId),
+    async (signal) => (await groupApi(groupId, signal).latest()) ?? null,
+    enabled,
+    true,
+    0,
+  )
+}
+
+export function setLatestSettlement(
+  groupId: string,
+  snapshot: components['schemas']['SettlementSnapshot'],
+  accountId: number,
+) {
+  const account = queryClient.getQueryData<Session | null>(sessionKey)
+  if (account?.id !== accountId) return false
+  queryClient.setQueryData(['groups', accountId, ...latestSettlementKey(groupId)], snapshot)
+  return true
 }

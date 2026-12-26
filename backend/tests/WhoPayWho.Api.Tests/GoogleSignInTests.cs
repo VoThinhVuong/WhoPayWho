@@ -20,6 +20,38 @@ public class GoogleSignInTests(PostgresFixture postgres) : IClassFixture<Postgre
     private const string Callback = "https://localhost/api/auth/google/callback";
     private const string Issuer = "https://accounts.google.com";
 
+    [Theory]
+    [InlineData("http://localhost:8080/api/auth/google/callback", true)]
+    [InlineData("http://LOCALHOST/api/auth/google/callback", true)]
+    [InlineData("http://127.0.0.1:5173/api/auth/google/callback", true)]
+    [InlineData("http://[::1]:5173/api/auth/google/callback", true)]
+    [InlineData("https://app.example.test/api/auth/google/callback", true)]
+    [InlineData("http://app.example.test/api/auth/google/callback", false)]
+    [InlineData("http://localhost.example.test/api/auth/google/callback", false)]
+    [InlineData("http://loopback/api/auth/google/callback", false)]
+    [InlineData("http://192.168.1.1/api/auth/google/callback", false)]
+    [InlineData("http://[::]:5173/api/auth/google/callback", false)]
+    [InlineData("ftp://localhost/api/auth/google/callback", false)]
+    [InlineData("http://localhost/api/auth/google/callback/", false)]
+    [InlineData("http://localhost/api/auth/google/Callback", false)]
+    [InlineData("http://user@localhost/api/auth/google/callback", false)]
+    [InlineData("http://localhost/api/auth/google/callback?extra=1", false)]
+    [InlineData("http://localhost/api/auth/google/callback#extra", false)]
+    [InlineData("/api/auth/google/callback", false)]
+    public async Task Google_callback_requires_https_or_http_loopback(string callback, bool expectedEnabled)
+    {
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("ConnectionStrings:Default", postgres.ConnectionString);
+            builder.UseSetting("Authentication:Google:ClientId", "test-client");
+            builder.UseSetting("Authentication:Google:ClientSecret", "test-secret");
+            builder.UseSetting("Authentication:Google:CallbackUrl", callback);
+        });
+        using var client = factory.CreateClient();
+        var status = await client.GetFromJsonAsync<Dictionary<string, bool>>("/api/auth/google");
+        Assert.Equal(expectedEnabled, status!["enabled"]);
+    }
+
     [Fact]
     public async Task Missing_client_secret_keeps_Google_optional()
     {

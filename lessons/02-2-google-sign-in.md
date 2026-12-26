@@ -11,7 +11,7 @@ WhoPayWho uses the ASP.NET Core OpenID Connect handler with the authorization co
 | --- | --- |
 | `Authentication__Google__ClientId` | Google web client ID |
 | `Authentication__Google__ClientSecret` | Google web client secret |
-| `Authentication__Google__CallbackUrl` | Absolute HTTPS callback ending in `/api/auth/google/callback` |
+| `Authentication__Google__CallbackUrl` | Absolute URL with path `/api/auth/google/callback`. HTTPS is required except for HTTP on localhost or a loopback IP. |
 
 3. Serve React and the API from the same public HTTPS origin. Forward `/api/` with cookies and query strings intact. Keep callback query strings out of proxy logs. Share ASP.NET data protection keys between replicas so any replica can validate a returning user’s protected state.
 4. Restart the API. Check `GET /api/auth/google` for `{"enabled":true}`. This reports configuration presence and callback format only. Test an actual sign-in, cancellation, sign-out and repeat sign-in to verify the client settings. Empty settings disable Google while guest and password accounts remain usable.
@@ -28,4 +28,8 @@ With Docker running, execute `dotnet test backend/WhoPayWho.slnx --filter FullyQ
 
 See [Google’s OpenID Connect guide](https://developers.google.com/identity/openid-connect/openid-connect) for the stable subject identifier and [ASP.NET Core OpenID Connect options](https://learn.microsoft.com/dotnet/api/microsoft.aspnetcore.authentication.openidconnect.openidconnectoptions) for the middleware configuration.
 
-For Compose, set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_CALLBACK_URL in the environment before starting the API. The default local HTTP stack still needs an HTTPS front end for Google. For local sign-in testing use the Vite HTTPS origin and the matching registered callback.
+### Local Docker Compose
+
+Google allows [HTTP redirects on localhost](https://developers.google.com/identity/protocols/oauth2/web-server#uri-validation). With the default web port, register `http://localhost:8080/api/auth/google/callback` as an authorized redirect URI for the development web client and use that exact value for `GOOGLE_CALLBACK_URL`. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` for Compose. If you change `WEB_PORT`, change the port in both callback settings.
+
+Run `docker compose up -d --build` from the repository root. Check `http://localhost:8080/api/auth/google` and start sign-in at `http://localhost:8080`. Use the same hostname throughout so the browser returns the sign-in cookies. For Vite, use `https://localhost:5173/api/auth/google/callback` instead. LAN addresses and deployed domains still require HTTPS.

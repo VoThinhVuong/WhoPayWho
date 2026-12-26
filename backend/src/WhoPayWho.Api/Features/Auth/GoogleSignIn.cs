@@ -23,7 +23,8 @@ public static class GoogleSignIn
         var enabled = !string.IsNullOrWhiteSpace(clientId) &&
             !string.IsNullOrWhiteSpace(secret) &&
             Uri.TryCreate(callbackUrl, UriKind.Absolute, out var uri) &&
-            uri.Scheme == "https" && uri.AbsolutePath == Callback &&
+            (uri.Scheme == Uri.UriSchemeHttps || IsHttpLoopback(uri)) &&
+            uri.AbsolutePath == Callback &&
             uri.UserInfo == "" && uri.Query == "" && uri.Fragment == "";
         services.AddSingleton(new GoogleStatus(enabled));
         if (!enabled) return;
@@ -62,6 +63,13 @@ public static class GoogleSignIn
             };
         });
     }
+
+    private static bool IsHttpLoopback(Uri uri) =>
+        uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback &&
+        (uri.HostNameType is UriHostNameType.IPv4 or UriHostNameType.IPv6 ||
+            // Uri normalizes the DNS alias "loopback" to "localhost".
+            uri.OriginalString.StartsWith("http://localhost/", StringComparison.OrdinalIgnoreCase) ||
+            uri.OriginalString.StartsWith("http://localhost:", StringComparison.OrdinalIgnoreCase));
 
     private sealed record GoogleStatus(bool Enabled);
 

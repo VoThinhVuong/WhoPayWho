@@ -1,5 +1,5 @@
-﻿import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { onlineManager, useMutation } from '@tanstack/react-query'
+﻿import { useEffect, useRef, useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
 import {
   Link,
   Navigate,
@@ -10,7 +10,9 @@ import {
   useParams,
 } from 'react-router'
 import { Trans, useTranslation } from 'react-i18next'
-import { ApiError, groupApi } from '@/shared/api'
+import { ApiError, groupApi, isUncertainWrite } from '@/shared/api'
+import { useConnection, useRetryPrivateRead, useServerActionsAllowed } from '@/shared/connection'
+import { useUpdateBlocker } from '@/app/pwa/updateBlockers'
 import type { components } from '@/shared/contracts'
 import { Dialog } from '@/shared/dialog'
 import LanguageSwitcher from '@/shared/LanguageSwitcher'
@@ -35,11 +37,15 @@ type Mode = NonNullable<Schema['SettlementMode']>
 type View = Schema['SettlementResponse']
 type EventSummary = Pick<Schema['Event'], 'id' | 'date' | 'title' | 'total'>
 type Group = Schema['GroupResponse']
-type Review = { mode: Mode; previewVersion: string; eventCount: number; transferCount: number }
+type Review = {
+  mode: Mode
+  previewVersion: string
+  eventCount: number
+  transferCount: number
+  revision?: number
+}
 type WriteNotice = 'changed' | 'forbidden' | 'reconciliation' | 'gone' | 'saveError' | 'uncertain'
 
-const subscribeToOnline = (notify: () => void) => onlineManager.subscribe(notify)
-const isOnline = () => onlineManager.isOnline() && navigator.onLine
 const isMode = (mode: unknown): mode is Mode => mode === 'Simplified' || mode === 'Direct'
 
 function Result({
@@ -204,6 +210,7 @@ function ReadError({
   retry: () => void
 }) {
   const { t } = useTranslation(['settlements', 'shell'])
+  const retryRead = useRetryPrivateRead()
   const status = error instanceof ApiError ? error.status : null
   const reconciliation = error instanceof ApiError && error.code === 'reconciliation_required'
   useEffect(() => {
@@ -221,7 +228,7 @@ function ReadError({
     <>
       <p role="alert">{t(message)}</p>
       {status !== 404 && (
-        <Button variant="secondary" onClick={retry}>
+        <Button variant="secondary" onClick={() => retryRead(retry)}>
           {t('shell:retry')}
         </Button>
       )}
@@ -307,7 +314,9 @@ function ReviewFlow({
   const [notice, setNotice] = useState<WriteNotice>()
   const [includedEventsOpen, setIncludedEventsOpen] = useState(false)
   const writeLock = useRef(false)
-  const online = useSyncExternalStore(subscribeToOnline, isOnline)
+  const online = useServerActionsAllowed()
+  const revision = useConnection()?.revision
+  useUpdateBlocker(!!review)
   const preview = useSettlement(groupId, mode, !showingLatest)
   const latest = useLatestSettlement(groupId, showingLatest || notice === 'uncertain')
   const basePath = `/g/${groupId}/settle`
@@ -316,7 +325,11 @@ function ReviewFlow({
   const data = preview.data
   const eventCount = data?.includedEventIds.length ?? 0
   const reviewMatches =
-    !!review && !!data && review.mode === mode && review.previewVersion === data.previewVersion
+    !!review &&
+    !!data &&
+    review.mode === mode &&
+    review.previewVersion === data.previewVersion &&
+    review.revision === revision
 
   const write = useMutation({
     mutationFn: ({ reviewed }: { reviewed: Review; accountId: number }) =>
@@ -329,7 +342,8 @@ function ReviewFlow({
       }
     },
     onError: (error) => {
-      if (!(error instanceof ApiError) || error.status >= 500) setNotice('uncertain')
+      if (isUncertainWrite(error)) setNotice('uncertain')
+      else if (!(error instanceof ApiError)) setNotice('saveError')
       else if (error.status === 404) setNotice('gone')
       else if (error.status === 403) setNotice('forbidden')
       else if (error.code === 'reconciliation_required') setNotice('reconciliation')
@@ -350,10 +364,10 @@ function ReviewFlow({
   if (
     review &&
     !write.isPending &&
-    (showingLatest || !group.isCreator || !reviewMatches || preview.isError)
+    (showingLatest || !group.isCreator || !reviewMatches || preview.isError || !online)
   ) {
     setReview(undefined)
-    if (!showingLatest && (!reviewMatches || preview.isError)) setNotice('changed')
+    if (!showingLatest && !reviewMatches) setNotice('changed')
   }
 
   const blocked =
@@ -370,7 +384,14 @@ function ReviewFlow({
     !preview.isError &&
     !blocked
   const submit = () => {
-    if (!account || !review || !reviewMatches || !canReview || writeLock.current || !isOnline())
+    if (
+      !account ||
+      !review ||
+      !reviewMatches ||
+      !canReview ||
+      writeLock.current ||
+      !navigator.onLine
+    )
       return
     writeLock.current = true
     write.mutate({ reviewed: review, accountId: account.id })
@@ -465,6 +486,7 @@ function ReviewFlow({
                     onClick={() => {
                       setNotice(undefined)
                       setReview({
+                        revision,
                         mode,
                         previewVersion: data.previewVersion,
                         eventCount,

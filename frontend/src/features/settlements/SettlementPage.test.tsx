@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { onlineManager, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import '@/app/resources'
 import i18n from '@/shared/i18n'
@@ -107,7 +107,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   queryClient.clear()
-  onlineManager.setOnline(true)
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -296,14 +296,18 @@ it('requires checking the latest result after an uncertain failure and never res
   expect(writes()).toHaveLength(1)
 })
 
-it('disables confirmation when the browser goes offline', async () => {
+it('discards an open confirmation when the browser goes offline', async () => {
   const user = userEvent.setup()
   const { writes } = mount('/g/7/settle/current/Simplified')
   await screen.findByRole('link', { name: 'Bob (You)' })
   await user.click(screen.getByRole('button', { name: 'Finalise' }))
-  act(() => onlineManager.setOnline(false))
-  const dialog = screen.getByRole('dialog')
-  expect(within(dialog).getByRole('button', { name: 'Save settlement' })).toBeDisabled()
-  expect(within(dialog).getByText('Connect to the internet to finalise.')).toBeVisible()
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  act(() => window.dispatchEvent(new Event('offline')))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Finalise' })).toBeDisabled()
+  online.mockReturnValue(true)
+  act(() => window.dispatchEvent(new Event('online')))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Finalise' })).toBeEnabled())
   expect(writes()).toHaveLength(0)
 })

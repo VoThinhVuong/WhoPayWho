@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, NavLink, useLocation, useNavigate, useParams } from 'react-router'
 import { ApiError } from '@/shared/api'
+import { useRetryPrivateRead } from '@/shared/connection'
 import type { components } from '@/shared/contracts'
 import LanguageSwitcher from '@/shared/LanguageSwitcher'
 import {
@@ -47,6 +48,7 @@ type Source = 'current' | 'latest'
 
 function ReadError({ error, source, retry }: { error: Error; source: Source; retry: () => void }) {
   const { t } = useTranslation(['breakdown', 'settlements', 'shell'])
+  const retryRead = useRetryPrivateRead()
   const missing = source === 'current' && error instanceof ApiError && error.status === 404
   const forbidden = error instanceof ApiError && error.status === 403
   return (
@@ -62,7 +64,9 @@ function ReadError({ error, source, retry }: { error: Error; source: Source; ret
                 : 'settlements:latestError',
         )}
       </p>
-      {!missing && !forbidden && <Button onClick={retry}>{t('shell:retry')}</Button>}
+      {!missing && !forbidden && (
+        <Button onClick={() => retryRead(retry)}>{t('shell:retry')}</Button>
+      )}
     </>
   )
 }
@@ -259,8 +263,9 @@ function Current({
   const preview = useSettlement(groupId, mode)
   const explanation = useCurrentExplanation(groupId, mode, memberId)
   const error = preview.error || explanation.error
+  const retryRead = useRetryPrivateRead()
   const refresh = () => {
-    void Promise.all([preview.refetch(), explanation.refetch()])
+    retryRead(() => Promise.all([preview.refetch(), explanation.refetch()]))
   }
   if (!preview.data && !preview.error) return <Skeleton />
   if (preview.error || !preview.data)

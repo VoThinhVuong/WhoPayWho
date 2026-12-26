@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useUpdateBlocker } from '@/app/pwa/updateBlockers'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -57,6 +58,8 @@ export default function EventDetailPage() {
   const saved = useEvent(groupId, eventId)
   const accounting = useAccounting(groupId)
   const [confirm, setConfirm] = useState(false)
+  const allowed = accounting.allowed
+  useUpdateBlocker(confirm)
   const removal = useMutation({
     retry: false,
     mutationFn: () => groupApi(groupId).remove(Number(eventId)),
@@ -175,7 +178,11 @@ export default function EventDetailPage() {
                 </Link>
               )}
               {!checked && (
-                <Button variant="ghost" disabled={busy} onClick={() => setConfirm(true)}>
+                <Button
+                  variant="ghost"
+                  disabled={busy || !allowed}
+                  onClick={() => setConfirm(true)}
+                >
                   <Trash2 size={17} />
                   {t('delete')}
                 </Button>
@@ -186,7 +193,7 @@ export default function EventDetailPage() {
               <Button
                 variant="secondary"
                 busy={accounting.isPending}
-                disabled={busy}
+                disabled={busy || !allowed}
                 onClick={() => accounting.change(event)}
               >
                 {t(checked ? 'uncheck' : 'check')}
@@ -213,8 +220,10 @@ export default function EventDetailPage() {
           <Button
             variant="danger"
             busy={removal.isPending}
-            disabled={busy}
-            onClick={() => removal.mutate()}
+            disabled={busy || !allowed}
+            onClick={() => {
+              if (allowed && navigator.onLine && !busy) removal.mutate()
+            }}
           >
             {t('confirm')}
           </Button>

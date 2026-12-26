@@ -8,6 +8,8 @@ import { Dialog } from '@/shared/dialog'
 import { Button } from '@/shared/ui'
 import { errorMessage } from '@/shared/i18n'
 import { refreshGroups } from '@/shared/queries'
+import { useServerActionsAllowed } from '@/shared/connection'
+import { useUpdateBlocker } from '@/app/pwa/updateBlockers'
 import './editor.css'
 
 type EventRow = components['schemas']['EventResponse']
@@ -15,6 +17,8 @@ type EventRow = components['schemas']['EventResponse']
 export function useAccounting(groupId: string) {
   const { t } = useTranslation('shell')
   const [reopen, setReopen] = useState<EventRow>()
+  const allowed = useServerActionsAllowed()
+  useUpdateBlocker(!!reopen)
   const { mutate, isPending } = useMutation({
     mutationFn: (event: EventRow) => groupApi(groupId).account(event.id, !event.isAccountedFor),
     onSuccess: () => {
@@ -30,7 +34,12 @@ export function useAccounting(groupId: string) {
   })
   return {
     isPending,
-    change: (row: EventRow) => (row.isAccountedFor ? setReopen(row) : mutate(row)),
+    allowed,
+    change: (row: EventRow) => {
+      if (!allowed || !navigator.onLine || isPending) return
+      if (row.isAccountedFor) setReopen(row)
+      else mutate(row)
+    },
     dialog: (
       <Dialog
         open={!!reopen}
@@ -43,7 +52,13 @@ export function useAccounting(groupId: string) {
           <Button variant="secondary" disabled={isPending} onClick={() => setReopen(undefined)}>
             {t('cancel')}
           </Button>
-          <Button busy={isPending} onClick={() => reopen && mutate(reopen)}>
+          <Button
+            busy={isPending}
+            disabled={!allowed}
+            onClick={() => {
+              if (allowed && navigator.onLine && !isPending && reopen) mutate(reopen)
+            }}
+          >
             {t('confirm')}
           </Button>
         </div>

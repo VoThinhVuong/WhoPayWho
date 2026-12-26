@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { groupApi } from '@/shared/api'
+import { useAccount } from '@/shared/queries'
 import type { Schema } from './eventSchema'
 
 export function useEventPreview(group: string, body?: Schema['CreateEventRequest']) {
+  const { data: account } = useAccount()
   return useQuery({
-    queryKey: ['event-preview', group, body],
+    queryKey: ['event-preview', account?.id, group, body],
     enabled: !!body,
     gcTime: 0,
     staleTime: 0,

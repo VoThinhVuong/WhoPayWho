@@ -10,7 +10,7 @@ afterEach(() => {
   queryClient.clear()
   vi.unstubAllGlobals()
 })
-function open() {
+function open(mode: 'new' | 'edit' = 'new') {
   setSession({ id: 8, kind: 'Guest', name: 'A' })
   let people = [
     { id: 1, name: 'A' },
@@ -18,26 +18,46 @@ function open() {
   ]
   const previews: AbortSignal[] = []
   const writes: unknown[] = []
+  let savedTitle = 'Saved tea'
   const fetch = vi.fn(async (url: string, options: RequestInit) => {
     if (url.endsWith('/members')) return Response.json(people)
     if (url.endsWith('/csrf')) return Response.json({ token: 't' })
     if (url.endsWith('/preview')) {
       previews.push(options.signal!)
-      if (previews.length === 1) return new Promise<Response>(() => {})
+      if (mode === 'new' && previews.length === 1) return new Promise<Response>(() => {})
       return Response.json({ members: [{ memberId: 1, paid: 200, share: 100, net: 100 }] })
     }
     if (url.endsWith('/events')) {
       writes.push(JSON.parse(String(options.body)))
       throw new TypeError('disconnected')
     }
+    if (url.endsWith('/events/11'))
+      return Response.json({
+        id: 11,
+        title: savedTitle,
+        date: '2025-01-10',
+        total: 200,
+        split: 'Equal',
+        payments: [{ memberId: 1, amount: 200 }],
+        participants: [
+          { memberId: 1, value: 0 },
+          { memberId: 2, value: 0 },
+        ],
+        itemization: null,
+        isAccountedFor: false,
+      })
     return Response.json({ id: 4, myMembershipId: 1, name: 'Trip', currency: 'VND' })
   })
   vi.stubGlobal('fetch', fetch)
   render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/g/4/events/new']}>
+      <MemoryRouter initialEntries={[mode === 'edit' ? '/g/4/events/11/edit' : '/g/4/events/new']}>
         <Routes>
           <Route path="/g/:groupId/events/new" element={<EventEditorPage mode="new" />} />
+          <Route
+            path="/g/:groupId/events/:eventId/edit"
+            element={<EventEditorPage mode="edit" />}
+          />
           <Route path="/g/4" element={<p>Home</p>} />
         </Routes>
       </MemoryRouter>
@@ -48,6 +68,10 @@ function open() {
     writes,
     add: () => {
       people = [...people, { id: 3, name: 'C' }]
+      return refreshGroups()
+    },
+    renameSaved: () => {
+      savedTitle = 'Other member changed tea'
       return refreshGroups()
     },
   }
@@ -81,5 +105,20 @@ it('cancels without writing an unfinished event', async () => {
   fireEvent.change(await screen.findByLabelText('Event name'), { target: { value: 'Tea' } })
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   await screen.findByText('Home')
+  expect(writes).toHaveLength(0)
+})
+
+it('preserves edits and requires review when the saved event changes', async () => {
+  const { renameSaved, writes } = open('edit')
+  const title = await screen.findByLabelText('Event name')
+  fireEvent.change(title, { target: { value: 'My local edit' } })
+  const save = screen.getByRole('button', { name: 'Save event' })
+  await waitFor(() => expect(save).toBeEnabled())
+  await renameSaved()
+  expect(await screen.findByText(/The saved event changed/)).toBeVisible()
+  expect(title).toHaveValue('My local edit')
+  expect(save).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Continue with my edits' }))
+  await waitFor(() => expect(save).toBeEnabled())
   expect(writes).toHaveLength(0)
 })

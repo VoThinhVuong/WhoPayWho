@@ -1,0 +1,117 @@
+﻿.st-page {
+  display: grid;
+  gap: 1rem;
+}
+.st-page .gp-header {
+  margin-bottom: 0;
+}
+.st-group {
+  margin-top: -0.65rem;
+  color: var(--muted);
+  font-weight: 750;
+  padding-inline-start: 3.4rem;
+}
+.st-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+.st-nav > a[aria-current='page'] {
+  background: var(--tint);
+}
+.st-controls,
+.st-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+.st-controls {
+  justify-content: space-between;
+}
+.st-metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.75rem;
+  color: var(--muted);
+}
+.st-mode {
+  font-weight: 750;
+}
+.st-mode select {
+  background: var(--panel);
+  border: var(--border);
+  border-radius: 12px;
+  padding: 0.4rem 0.7rem;
+  min-height: 44px;
+}
+.st-mode-help {
+  flex-basis: 100%;
+}
+.st-layout {
+  display: grid;
+  align-items: start;
+  gap: 1rem;
+}
+.st-card {
+  min-width: 0;
+  padding: 1rem;
+  background: var(--panel);
+  border: var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.st-card summary {
+  cursor: pointer;
+  min-height: 44px;
+  align-content: center;
+  font-weight: 800;
+}
+.st-card li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  padding-block: 0.65rem;
+}
+.st-card li + li {
+  border-top: 1px solid var(--muted);
+}
+.st-card time {
+  display: block;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.st-card p {
+  margin-block: 0.65rem;
+}
+.st-suggestions {
+  color: var(--muted);
+}
+.st-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0.65rem 0.2rem calc(0.65rem + env(safe-area-inset-bottom));
+  background: var(--paper);
+}
+.st-confirm-actions {
+  display: flex;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-top: 1rem;
+}
+@media (min-width: 720px) {
+  .st-layout {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  .st-actions {
+    position: static;
+  }
+}

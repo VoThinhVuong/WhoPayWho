@@ -81,10 +81,15 @@ public static class GoogleSignIn
         endpoints.MapPost("/link", (HttpContext http, IAntiforgery csrf) => StartAsync(http, csrf, link: true));
     }
 
-    private static string Destination(string? value) => value is "/claim" or "/account" ||
-        value != null && System.Text.RegularExpressions.Regex.IsMatch(value,
-            @"\A/g/[1-9][0-9]{0,9}(/settings|/members|/events/(new|[1-9][0-9]{0,9}(/edit|/duplicate)?)|/settle(/latest|/current/(Direct|Simplified))?)?\z")
+    private static string Destination(string? value)
+    {
+        if (value is "/claim" or "/account") return value;
+        if (value is null) return "/";
+        var match = System.Text.RegularExpressions.Regex.Match(value,
+            @"\A/g/(?<id>[1-9][0-9]{0,9})(/settings|/members|/events/(new|(?<id>[1-9][0-9]{0,9})(/edit|/duplicate)?)|/settle(/latest|/current/(Direct|Simplified))?|/breakdown/(current/(Direct|Simplified)/(?<id>[1-9][0-9]{0,9})|latest/(?<id>[1-9][0-9]{0,9})(/events/(?<id>[1-9][0-9]{0,9}))?))?\z");
+        return match.Success && match.Groups["id"].Captures.All(id => int.TryParse(id.ValueSpan, out _))
             ? value : "/";
+    }
     private static string Error(string? destination, string code) => $"{Destination(destination)}?googleError={code}";
 
     private static async Task<IResult> StartAsync(HttpContext http, IAntiforgery csrf, bool link)

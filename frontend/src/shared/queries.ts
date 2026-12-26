@@ -55,11 +55,17 @@ export function evictGroup(id: Id) {
   })
 }
 
-function usePrivate<T>(key: string[], load: (signal: AbortSignal) => Promise<T>, enabled = true) {
+function usePrivate<T>(
+  key: string[],
+  load: (signal: AbortSignal) => Promise<T>,
+  enabled = true,
+  fresh = false,
+) {
   const { data: account } = useAccount()
   return useQuery({
     queryKey: ['groups', account?.id, ...key],
     enabled: !!account && enabled,
+    refetchOnMount: fresh ? 'always' : true,
     queryFn: ({ signal }) => load(signal),
   })
 }
@@ -72,12 +78,20 @@ export function useDashboard() {
 export function useGroup(id: Id) {
   return usePrivate([String(id), 'detail'], (s) => groupApi(id, s).detail())
 }
-export function useMembers(id: Id) {
-  return usePrivate([String(id), 'members'], (s) => groupApi(id, s).members())
+export function useMembers(id: Id, fresh = false) {
+  return usePrivate([String(id), 'members'], (s) => groupApi(id, s).members(), true, fresh)
 }
 export function useBalances(id: Id) {
   return usePrivate([String(id), 'balances'], (s) => groupApi(id, s).balances())
 }
 export function useEvents(id: Id) {
   return usePrivate([String(id), 'events'], (s) => groupApi(id, s).events())
+}
+export function useEvent(id: string, eventId: string) {
+  return usePrivate(
+    [id, 'events', eventId],
+    (s) => groupApi(id, s).event(Number(eventId)),
+    !!eventId,
+    true,
+  )
 }

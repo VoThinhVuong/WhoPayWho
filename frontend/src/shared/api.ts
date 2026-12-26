@@ -39,7 +39,7 @@ export async function call(
 ): Promise<unknown> {
   const headers = new Headers()
   if (method !== 'GET') {
-    const { token } = await call<Schema['CsrfResponse']>('/api/auth/csrf')
+    const { token } = await call<Schema['CsrfResponse']>('/api/auth/csrf', 'GET', undefined, signal)
     headers.set('X-CSRF-TOKEN', token)
     if (body) headers.set('Content-Type', 'application/json')
   }
@@ -87,10 +87,11 @@ export function groupApi(id: number | string, signal?: AbortSignal) {
       call(root, 'DELETE', { confirmationName, reviewVersion }),
     removeMember: (member: number | string) => call(root + '/members/' + member, 'DELETE'),
     members: () => call<Schema['MemberResponse'][]>(root + '/members', 'GET', undefined, signal),
-    event: (event: number) => call<Schema['EventResponse']>(events + '/' + event),
+    event: (event: number) =>
+      call<Schema['EventDetailResponse']>(events + '/' + event, 'GET', undefined, signal),
     events: () => call<Schema['EventResponse'][]>(events, 'GET', undefined, signal),
     preview: (body: Schema['CreateEventRequest']) =>
-      call<Schema['EventPreviewResponse']>(events + '/preview', 'POST', body),
+      call<Schema['EventPreviewResponse']>(events + '/preview', 'POST', body, signal),
     save: (body: Schema['CreateEventRequest'], event?: number) =>
       event === undefined
         ? call<Schema['EventResponse']>(events, 'POST', body)

@@ -13,7 +13,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function mount(creator: boolean, allSettled = false) {
+function mount(creator: boolean, allSettled = false, settlementReturn?: string) {
   setSession({ id: 80, kind: 'Guest', name: 'An' })
   const key = ['groups', 80, '7']
   queryClient.setQueryData([...key, 'detail'], {
@@ -56,7 +56,7 @@ function mount(creator: boolean, allSettled = false) {
   )
   render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/g/7']}>
+      <MemoryRouter initialEntries={[{ pathname: '/g/7', state: { settlementReturn } }]}>
         <Routes>
           <Route path="/g/:groupId" element={<GroupPage />} />
         </Routes>
@@ -67,7 +67,8 @@ function mount(creator: boolean, allSettled = false) {
 it('mixes checked and unchecked events by date and ID and distinguishes a personal zero', async () => {
   await i18n.changeLanguage('en')
   mount(false)
-  expect(screen.getByText("You're all settled")).toBeVisible()
+  expect(screen.getByText('Your net balance is zero')).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Settle up' })).toHaveAttribute('href', '/g/7/settle')
   expect(screen.queryByRole('checkbox')).toBeNull()
   expect(screen.queryByRole('link', { name: 'Group settings' })).toBeNull()
   expect(
@@ -86,8 +87,12 @@ it('requires explicit confirmation before reopening and restores focus after can
   const user = userEvent.setup()
   const fetch = vi.fn()
   vi.stubGlobal('fetch', fetch)
-  mount(true, true)
-  expect(screen.getByText('Everyone is settled')).toBeVisible()
+  mount(true, true, '/g/7/settle/current/Direct')
+  expect(screen.getByText('Your net balance is zero')).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Settle up' })).toHaveAttribute(
+    'href',
+    '/g/7/settle/current/Direct',
+  )
   const taxi = screen.getByRole('checkbox', { name: 'Taxi' })
   await user.click(taxi)
   expect(screen.getByRole('dialog')).toHaveTextContent(/outside the app/)

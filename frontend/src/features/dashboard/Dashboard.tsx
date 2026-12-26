@@ -9,15 +9,7 @@ import { ArrowDownLeft, ArrowUpRight, ChevronRight, Plus, UsersRound } from 'luc
 import { createGroup } from '@/shared/api'
 import { errorMessage } from '@/shared/i18n'
 import { refreshGroups, useAccount, useDashboard, useGroups } from '@/shared/queries'
-import {
-  AmountCard,
-  Avatar,
-  Button,
-  EmptyState,
-  Money,
-  PageHeader,
-  Skeleton,
-} from '@/shared/ui'
+import { AmountCard, Avatar, Button, EmptyState, Money, PageHeader, Skeleton } from '@/shared/ui'
 import { MemberNames, useMemberNames } from '../members/MemberNames'
 import './dashboard.css'
 
@@ -174,6 +166,14 @@ export default function Dashboard() {
                 </li>
               )
             const balance = Number(row.balance)
+            const balanceLabel =
+              balance > 0
+                ? 'owed'
+                : balance < 0
+                  ? 'owe'
+                  : Number(row.uncheckedEventCount) > 0
+                    ? 'zero'
+                    : 'settled'
             return (
               <li key={row.id}>
                 <Link className="gd-row" to={'/g/' + row.id}>
@@ -190,7 +190,7 @@ export default function Dashboard() {
                     </p>
                   </div>
                   <div className="gd-balance">
-                    <span>{t(balance > 0 ? 'owed' : balance < 0 ? 'owe' : 'settled')}</span>
+                    <span>{t(balanceLabel)}</span>
                     {balance !== 0 && (
                       <strong>
                         <Money amount={Math.abs(balance)} currency={row.currency} />

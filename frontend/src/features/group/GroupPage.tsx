@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { ArrowRight, ChevronRight, Plus, Settings, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
@@ -11,6 +11,7 @@ import './group.css'
 
 export default function GroupPage() {
   const { groupId = '' } = useParams()
+  const { state } = useLocation()
   const { t, i18n } = useTranslation('shell')
   const detail = useGroup(groupId),
     people = useMembers(groupId),
@@ -38,9 +39,11 @@ export default function GroupPage() {
       ? 'owed'
       : balance < 0
         ? 'owe'
-        : totals.every((b) => Number(b.balance) === 0)
-          ? 'all'
-          : 'settled'
+        : rows.some((event) => !event.isAccountedFor)
+          ? 'zero'
+          : totals.every((b) => Number(b.balance) === 0)
+            ? 'all'
+            : 'settled'
   const names = new Map(
     members.map((m) => [
       String(m.id),
@@ -52,7 +55,15 @@ export default function GroupPage() {
     dateStyle: 'medium',
     timeZone: 'UTC',
   })
-  const memberUrl = '/g/' + groupId + '/members'
+  const groupUrl = '/g/' + groupId
+  const memberUrl = groupUrl + '/members'
+  const settlementUrl = groupUrl + '/settle'
+  const returnToSettlement = state?.settlementReturn
+  const settlementDestination =
+    returnToSettlement === settlementUrl + '/current/Direct' ||
+    returnToSettlement === settlementUrl + '/current/Simplified'
+      ? returnToSettlement
+      : settlementUrl
   return (
     <>
       <PageHeader title={group.name} back="/">
@@ -92,9 +103,9 @@ export default function GroupPage() {
               <Plus size={18} />
               {t('event')}
             </Link>
-            <Button variant="secondary" onClick={() => soon('settle')}>
+            <Link className="gp-btn gp-secondary" to={settlementDestination}>
               {t('settle')}
-            </Button>
+            </Link>
           </div>
         </section>
         <section className="event-list">

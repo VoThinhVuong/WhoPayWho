@@ -76,7 +76,10 @@ it('mixes checked and unchecked events by date and ID and distinguishes a person
       .slice(1)
       .map((node) => node.querySelector('strong')?.textContent),
   ).toEqual(['Taxi', 'Dinner', 'Refund'])
-  expect(screen.getAllByText(/Paid by You, Chi/)).toHaveLength(3)
+  expect(screen.getAllByText(/Paid by You, Chi/)).toHaveLength(2)
+  expect(screen.getByText(/Received by You, Chi/)).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Add event' })).toHaveAttribute('href', '/g/7/events/new')
+  expect(screen.getByRole('link', { name: /Taxi/ })).toHaveAttribute('href', '/g/7/events/2')
   expect(screen.getByText(/-10\.000/)).toBeVisible()
 })
 it('requires explicit confirmation before reopening and restores focus after cancel', async () => {

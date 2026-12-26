@@ -1,4 +1,5 @@
 import './resources'
+import { returnPath } from '@/shared/returnPath'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import {
   Link,
@@ -28,6 +29,8 @@ import {
   type Session,
 } from '@/shared/queries'
 const Dashboard = lazy(() => import('@/features/dashboard/Dashboard'))
+const EventEditorPage = lazy(() => import('@/features/events/EventEditorPage'))
+const EventDetailPage = lazy(() => import('@/features/events/EventDetailPage'))
 const GroupPage = lazy(() => import('@/features/group/GroupPage'))
 const MembersPage = lazy(() => import('@/features/members/MembersPage'))
 const GroupSettings = lazy(() => import('@/features/settings/GroupSettings'))
@@ -42,9 +45,7 @@ function AccountGate() {
   const [params] = useSearchParams()
   const { t } = useTranslation('shell')
   const destination = params.get('returnTo') ?? ''
-  const safe = /^\/(claim|account|g\/\d+(\/(members|settings))?)$/.test(destination)
-    ? destination
-    : '/'
+  const safe = returnPath(destination)
   const [online, setOnline] = useState(navigator.onLine)
   useEffect(() => {
     const update = () => setOnline(navigator.onLine)
@@ -168,6 +169,7 @@ function LegacyInvite() {
 }
 export default function App() {
   const { t } = useTranslation('shell')
+  const eventPage = useLocation().pathname.includes('/events/')
   return (
     <QueryClientProvider client={queryClient}>
       <Suspense
@@ -187,6 +189,13 @@ export default function App() {
             <Route path="/account" element={null} />
             <Route path="/g/:groupId" element={<GroupGate />}>
               <Route index element={<GroupPage />} />
+              <Route path="events/new" element={<EventEditorPage mode="new" />} />
+              <Route path="events/:eventId" element={<EventDetailPage />} />
+              <Route path="events/:eventId/edit" element={<EventEditorPage mode="edit" />} />
+              <Route
+                path="events/:eventId/duplicate"
+                element={<EventEditorPage mode="duplicate" />}
+              />
               <Route path="members" element={<MembersPage />} />
               <Route path="settings" element={<GroupSettings />} />
             </Route>
@@ -194,7 +203,11 @@ export default function App() {
           <Route path="*" element={<Navigate replace to="/" />} />
         </Routes>
       </Suspense>
-      <Toaster containerAriaLabel={t('notifications')} position="bottom-center" richColors />
+      <Toaster
+        containerAriaLabel={t('notifications')}
+        position={eventPage ? 'top-center' : 'bottom-center'}
+        richColors
+      />
     </QueryClientProvider>
   )
 }

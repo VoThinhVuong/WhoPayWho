@@ -1,18 +1,14 @@
-import { Dialog } from '@/shared/dialog'
-import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ArrowRight, ChevronRight, Plus, Settings, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
-import { groupApi } from '@/shared/api'
 import { errorMessage } from '@/shared/i18n'
 import { refreshGroups, useGroup, useMembers, useEvents, useBalances } from '@/shared/queries'
 import { AmountCard, Avatar, Button, EmptyState, Money, PageHeader, Skeleton } from '@/shared/ui'
-import type { components } from '@/shared/contracts'
+import { useAccounting } from '../events/useAccounting'
+import '../events/editorTranslations'
 import './group.css'
 
-type EventRow = components['schemas']['EventResponse']
 export default function GroupPage() {
   const { groupId = '' } = useParams()
   const { t, i18n } = useTranslation('shell')
@@ -20,20 +16,7 @@ export default function GroupPage() {
     people = useMembers(groupId),
     events = useEvents(groupId),
     balances = useBalances(groupId)
-  const [reopen, setReopen] = useState<EventRow>()
-  const accounting = useMutation({
-    mutationFn: (event: EventRow) => groupApi(groupId).account(event.id, !event.isAccountedFor),
-    onSuccess: async () => {
-      setReopen(undefined)
-      await refreshGroups()
-      toast.success(t('updated'), { id: 'balances' })
-    },
-    onError: async (err) => {
-      setReopen(undefined)
-      toast.error(errorMessage(err))
-      await refreshGroups()
-    },
-  })
+  const accounting = useAccounting(groupId)
   const error = detail.error || people.error || events.error || balances.error
   if (error)
     return (
@@ -105,10 +88,10 @@ export default function GroupPage() {
             </div>
           </AmountCard>
           <div className="event-actions">
-            <Button onClick={() => soon('event')}>
+            <Link className="gp-btn gp-primary" to={`/g/${groupId}/events/new`}>
               <Plus size={18} />
               {t('event')}
-            </Button>
+            </Link>
             <Button variant="secondary" onClick={() => soon('settle')}>
               {t('settle')}
             </Button>
@@ -124,6 +107,7 @@ export default function GroupPage() {
                 .map((p) => names.get(String(p.memberId)) ?? t('unknown', { id: p.memberId }))
                 .join(', ')
               const status = t(row.isAccountedFor ? 'accounted' : 'active')
+              const refund = Number(row.total) < 0
               return (
                 <article key={row.id} className="event-row" data-checked={row.isAccountedFor}>
                   {group.isCreator && (
@@ -133,46 +117,30 @@ export default function GroupPage() {
                         type="checkbox"
                         checked={row.isAccountedFor}
                         disabled={accounting.isPending}
-                        onChange={() =>
-                          row.isAccountedFor ? setReopen(row) : accounting.mutate(row)
-                        }
+                        onChange={() => accounting.change(row)}
                       />
                     </label>
                   )}
-                  <div>
-                    <strong>{row.title}</strong>
-                    <small>
-                      {t('paid', { names: payers })} ·{' '}
-                      <time dateTime={row.date}>{dateFormat.format(new Date(row.date))}</time>
-                    </small>
-                    <small>{status}</small>
-                  </div>
-                  <Money amount={row.total} currency={group.currency!} />
+                  <Link to={`/g/${groupId}/events/${row.id}`}>
+                    <div>
+                      <strong>{row.title}</strong>
+                      <small>
+                        {t(refund ? 'editor:receivedNames' : 'paid', { names: payers })} ·{' '}
+                        <time dateTime={row.date}>{dateFormat.format(new Date(row.date))}</time>
+                      </small>
+                      <small>
+                        {refund && <b>{t('editor:refund')} · </b>}
+                        {status}
+                      </small>
+                    </div>
+                    <Money amount={row.total} currency={group.currency!} />
+                  </Link>
                 </article>
               )
             })}
         </section>
       </div>
-      <Dialog
-        open={!!reopen}
-        title={t('reopen')}
-        onClose={() => setReopen(undefined)}
-        busy={accounting.isPending}
-      >
-        <p>{t('warning', { title: reopen?.title })}</p>
-        <div className="event-actions">
-          <Button
-            variant="secondary"
-            disabled={accounting.isPending}
-            onClick={() => setReopen(undefined)}
-          >
-            {t('cancel')}
-          </Button>
-          <Button busy={accounting.isPending} onClick={() => reopen && accounting.mutate(reopen)}>
-            {t('confirm')}
-          </Button>
-        </div>
-      </Dialog>
+      {accounting.dialog}
     </>
   )
 }

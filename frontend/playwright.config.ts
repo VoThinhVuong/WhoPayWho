@@ -2,5 +2,5 @@ import { defineConfig } from '@playwright/test'
 
 export default defineConfig({
   testDir: './tests',
-  use: { channel: process.env.PLAYWRIGHT_CHANNEL || undefined },
+  use: { channel: process.env.PLAYWRIGHT_CHANNEL || undefined, serviceWorkers: 'block' },
 })

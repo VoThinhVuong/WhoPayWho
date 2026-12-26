@@ -41,7 +41,7 @@ try
     }
     return 0;
 }
-catch (Exception ex) when (ex is DomainException or FormatException or ArgumentException)
+catch (Exception ex) when (ex is DomainException or SettlementCalculationException or FormatException or ArgumentException)
 {
     Console.Error.WriteLine(ex.Message);
     return 1;
@@ -84,7 +84,9 @@ static void ShowSettlement(Group g)
 
 static void ShowExplanation(Group g, string memberName)
 {
-    var x = Explainer.Explain(g, Book.FindMember(g, memberName).Id);
+    var member = Book.FindMember(g, memberName);
+    var calculation = Explainer.Calculate(g);
+    var x = Explainer.Explain(calculation, member.Id);
     Console.WriteLine($"{x.Member.Name} ({g.Mode})");
     Console.WriteLine($"{"Event",-25} {"Paid",10} {"Share",10} {"Net",10}");
     foreach (var l in x.Events)
@@ -97,8 +99,31 @@ static void ShowExplanation(Group g, string memberName)
     Console.WriteLine();
     if (x.Transfers.Count == 0) Console.WriteLine("No payments needed.");
     foreach (var t in x.Transfers)
-    {
         Console.WriteLine($"{Name(g, t.Transfer.FromId)} pays {Name(g, t.Transfer.ToId)} {t.Transfer.Amount:0.00}");
-        if (t.Note is not null) Console.WriteLine($"  {t.Note}");
+
+    var titles = g.Events.ToDictionary(e => e.Id, e => e.Title);
+    foreach (var cycle in calculation.EvidenceFor(member.Id))
+    {
+        var description = cycle.Kind switch
+        {
+            EvidenceKind.Cancellation => "Obligations that cancel",
+            EvidenceKind.Direct => "Direct portion",
+            EvidenceKind.Chain => "Payment through a chain of obligations",
+            _ => "Exchange of payments"
+        };
+        Console.WriteLine($"  {description} ({cycle.Amount:0.00})");
+        foreach (var leg in cycle.Legs)
+        {
+            if (leg.ObligationId is int id)
+            {
+                var source = calculation.Obligations[id - 1];
+                if (source.EventId is int eventId)
+                    Console.WriteLine($"    {Name(g, leg.FromId)} owes {Name(g, leg.ToId)} for {titles[eventId]}");
+                else
+                    Console.WriteLine($"    {Name(g, leg.ToId)} already paid {Name(g, leg.FromId)} (repayment {source.RepaymentId})");
+            }
+            else
+                Console.WriteLine($"    {Name(g, leg.ToId)} pays {Name(g, leg.FromId)}");
+        }
     }
 }

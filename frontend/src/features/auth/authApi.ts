@@ -1,14 +1,32 @@
+import { assertServerWritesAllowed, NetworkError, sessionEvents } from '@/shared/api'
+
 export type Account = { id: number; name: string; kind: 'Guest' | 'Registered' }
 
 export class AccountError extends Error {}
 
+function connectionFailure(write: boolean) {
+  sessionEvents.dispatchEvent(new Event('network-failed'))
+  return new NetworkError(write)
+}
+
 async function request(action: string, options: RequestInit = {}) {
-  const response = await fetch('/api/auth/' + action, {
-    cache: 'no-store',
-    ...options,
-  })
+  const write = options.method === 'POST'
+  if (!navigator.onLine) throw new NetworkError()
+  let response: Response
+  try {
+    response = await fetch('/api/auth/' + action, {
+      cache: 'no-store',
+      ...options,
+    })
+  } catch (error) {
+    if (options.signal?.aborted) throw error
+    throw connectionFailure(write)
+  }
   if (action === 'me' && response.status === 401) return null
   if (!response.ok) {
+    if (write && (response.status === 408 || response.status >= 500)) {
+      throw connectionFailure(true)
+    }
     if (action === 'login' && response.status === 401) throw new AccountError('credentials')
     if (['register', 'upgrade'].includes(action) && response.status === 409)
       throw new AccountError('taken')
@@ -16,7 +34,12 @@ async function request(action: string, options: RequestInit = {}) {
       throw new AccountError(action === 'guest' ? 'invalidGuest' : 'invalid')
     throw new AccountError('failure')
   }
-  return response.status === 204 ? null : response.json()
+  try {
+    return response.status === 204 ? null : await response.json()
+  } catch (error) {
+    if (options.signal?.aborted || (!write && !(error instanceof TypeError))) throw error
+    throw connectionFailure(write)
+  }
 }
 
 export function currentAccount(signal: AbortSignal): Promise<Account | null> {
@@ -28,8 +51,10 @@ export async function post(
   action: string,
   credentials?: { username: string; password: string } | { name: string },
 ) {
+  const revision = assertServerWritesAllowed()
   const { token } = await request('csrf')
-  return request(action, {
+  assertServerWritesAllowed(revision)
+  const result = await request(action, {
     method: 'POST',
     headers: {
       'X-CSRF-TOKEN': token,
@@ -37,6 +62,12 @@ export async function post(
     },
     body: JSON.stringify(credentials),
   })
+  try {
+    assertServerWritesAllowed(revision)
+  } catch {
+    throw connectionFailure(true)
+  }
+  return result
 }
 
 export function authenticate(
@@ -56,7 +87,9 @@ export function googleStatus(signal: AbortSignal): Promise<{ enabled: boolean }>
 }
 
 export async function beginGoogle(link: boolean, returnUrl: string) {
+  const revision = assertServerWritesAllowed()
   const { token } = await request('csrf')
+  assertServerWritesAllowed(revision)
   const form = document.createElement('form')
   form.method = 'post'
   form.action = link ? '/api/auth/google/link' : '/api/auth/google'

@@ -1,9 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { returnPath } from '@/shared/returnPath'
 import { Link, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, ShieldCheck } from 'lucide-react'
 import LanguageSwitcher from '@/shared/LanguageSwitcher'
+import { NetworkError } from '@/shared/api'
+import { useServerActionsAllowed } from '@/shared/connection'
+import { startUpdateBlocker, useUpdateBlocker } from '@/app/pwa/updateBlockers'
+import { InstallationHelp } from '@/app/pwa/PwaControls'
 import { LoginView } from '../preview/PreviewPage'
 import './review.css'
 import {
@@ -23,7 +27,15 @@ interface Props {
 
 export default function LoginPage({ user, onSessionChange }: Props) {
   const { t } = useTranslation('auth')
+  const { t: tPwa } = useTranslation('pwa')
   const [busy, setBusy] = useState(false)
+  const allowed = useServerActionsAllowed()
+  const disabled = busy || !allowed
+  const currentOperation = useRef(false)
+  const googleRedirect = useRef<(() => void) | null>(null)
+  const container = useRef<HTMLDivElement>(null)
+  const [dirty, setDirty] = useState(false)
+  useUpdateBlocker(dirty)
   const [params] = useSearchParams()
   const [google, setGoogle] = useState(false)
   const [guest, setGuest] = useState(false)
@@ -42,6 +54,7 @@ export default function LoginPage({ user, onSessionChange }: Props) {
 
   useEffect(() => {
     const controller = new AbortController()
+    if (!allowed) return
     googleStatus(controller.signal)
       .then((status) => {
         if (!controller.signal.aborted) setGoogle(status.enabled)
@@ -50,19 +63,52 @@ export default function LoginPage({ user, onSessionChange }: Props) {
         if (!controller.signal.aborted) setGoogle(false)
       })
     return () => controller.abort()
+  }, [allowed])
+
+  useEffect(() => {
+    function restore(event: PageTransitionEvent) {
+      if (!event.persisted || !googleRedirect.current) return
+      googleRedirect.current()
+      googleRedirect.current = null
+      currentOperation.current = false
+      setBusy(false)
+    }
+    window.addEventListener('pageshow', restore)
+    return () => {
+      window.removeEventListener('pageshow', restore)
+      googleRedirect.current?.()
+    }
   }, [])
 
-  async function changeSession(operation: () => Promise<Account | null | void>) {
-    if (busy) return
+  async function changeSession(operation: () => Promise<Account | null | void>, redirect = false) {
+    if (disabled || currentOperation.current || !navigator.onLine) return
+    const release = startUpdateBlocker()
+    currentOperation.current = true
+    let redirectStarted = false
     setBusy(true)
     setError('')
     try {
       const account = await operation()
-      if (account !== undefined) onSessionChange(account)
+      redirectStarted = redirect
+      if (redirectStarted) googleRedirect.current = release
+      if (account !== undefined) {
+        setDirty(false)
+        onSessionChange(account)
+      }
     } catch (err) {
-      setError(err instanceof AccountError ? err.message : 'failure')
+      setError(
+        err instanceof AccountError
+          ? err.message
+          : err instanceof NetworkError && err.uncertain
+            ? 'uncertain'
+            : 'failure',
+      )
     } finally {
-      setBusy(false)
+      if (!redirectStarted) {
+        release()
+        currentOperation.current = false
+        setBusy(false)
+      }
     }
   }
 
@@ -72,17 +118,35 @@ export default function LoginPage({ user, onSessionChange }: Props) {
   const googleButton = google && (
     <button
       type="button"
-      disabled={busy}
+      disabled={disabled}
       onClick={() =>
-        void changeSession(() => beginGoogle(isGuest, isGuest ? '/account' : safeReturn))
+        void changeSession(() => beginGoogle(isGuest, isGuest ? '/account' : safeReturn), true)
       }
     >
       {t(isGuest ? 'googleConnect' : 'googleContinue')}
     </button>
   )
+  const discard = dirty && (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => {
+        container.current?.querySelectorAll('form').forEach((form) => form.reset())
+        setDirty(false)
+      }}
+    >
+      {tPwa('discard')}
+    </button>
+  )
 
   return (
-    <div className="wpw-review wpw-live">
+    <div
+      className="wpw-review wpw-live"
+      ref={container}
+      onChangeCapture={(event) => {
+        if (event.target instanceof HTMLInputElement) setDirty(true)
+      }}
+    >
       <nav aria-label={t('account')} className="wpw-live-nav">
         {user && (
           <Link to="/">
@@ -141,13 +205,13 @@ export default function LoginPage({ user, onSessionChange }: Props) {
                         placeholder={t('passwordHint')}
                       />
                     </label>
-                    <button disabled={busy}>{t('saveLogin')}</button>
+                    <button disabled={disabled}>{t('saveLogin')}</button>
                   </form>
                 </details>
               </section>
             )}
             <button
-              disabled={busy}
+              disabled={disabled}
               onClick={() => {
                 if (isGuest && !window.confirm(t('confirmSignOut'))) return
                 void changeSession(async () => {
@@ -158,6 +222,8 @@ export default function LoginPage({ user, onSessionChange }: Props) {
             >
               {t('signOut')}
             </button>
+            <InstallationHelp account />
+            {discard}
             {error && <p role="alert">{t(error)}</p>}
           </article>
         </main>
@@ -179,16 +245,19 @@ export default function LoginPage({ user, onSessionChange }: Props) {
                     <input autoComplete="nickname" name="name" required maxLength={64} />
                   </label>
                   <small>{t('guestInfo')}</small>
-                  <button disabled={busy}>{t('startGuest')}</button>
+                  <button disabled={disabled}>{t('startGuest')}</button>
                 </form>
               ) : (
-                <button disabled={busy} onClick={() => setGuest(true)}>
+                <button disabled={disabled} onClick={() => setGuest(true)}>
                   {t('guest')}
                 </button>
               )}
+              <InstallationHelp />
+              {discard}
             </div>
           }
           busy={busy}
+          submitDisabled={!allowed}
           error={error ? t(error) : ''}
           onSubmit={(name, password, register) =>
             changeSession(() => authenticate(name, password, register))

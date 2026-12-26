@@ -3,7 +3,9 @@ import { Link, useNavigate } from 'react-router'
 import { currentAccount, type Account } from '../auth/authApi'
 import { Trans, useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { ApiError, call } from '@/shared/api'
+import { ApiError, call, isUncertainWrite } from '@/shared/api'
+import { useConnection, useServerActionsAllowed } from '@/shared/connection'
+import { useUpdateBlocker } from '@/app/pwa/updateBlockers'
 import type { components } from '@/shared/contracts'
 import { errorMessage } from '@/shared/i18n'
 import LanguageSwitcher from '@/shared/LanguageSwitcher'
@@ -29,27 +31,44 @@ export default function ClaimPage() {
   const [user, setUser] = useState<Account | null>()
   const [error, setError] = useState<Error>()
   const [saving, setSaving] = useState(false)
-  const pending = useRef<Promise<Spot> | null>(null)
+  const connection = useConnection()
+  const allowed = useServerActionsAllowed()
+  const revision = connection?.revision ?? 0
+  const [checked, setChecked] = useState(-1)
+  const pending = useRef<{ revision: number; request: Promise<Spot> } | null>(null)
+  const write = useRef(false)
+  useUpdateBlocker(true)
 
   useEffect(() => {
+    if (!allowed) return
     // StrictMode can run this effect twice. Exchange the fragment only once.
-    pending.current ??= preview()
+    if (pending.current?.revision !== revision) {
+      pending.current = { revision, request: preview() }
+    }
     const controller = new AbortController()
-    Promise.all([pending.current, currentAccount(controller.signal)])
+    Promise.all([pending.current.request, currentAccount(controller.signal)])
       .then(([invite, account]) => {
         if (!controller.signal.aborted) {
           setSpot(invite)
           setUser(account)
+          setError(undefined)
+          setChecked(revision)
         }
       })
       .catch((err) => {
-        if (!controller.signal.aborted) setError(err)
+        if (!controller.signal.aborted) {
+          setError(err)
+          setSpot(undefined)
+          setChecked(revision)
+        }
       })
     return () => controller.abort()
-  }, [])
+  }, [allowed, revision])
 
   async function confirm() {
-    if (!user || !spot || saving) return
+    if (!user || !spot || !allowed || checked !== revision || !navigator.onLine || write.current)
+      return
+    write.current = true
     setSaving(true)
     setError(undefined)
     try {
@@ -78,6 +97,7 @@ export default function ClaimPage() {
       }
       setError(err as Error)
     } finally {
+      write.current = false
       setSaving(false)
     }
   }
@@ -89,8 +109,17 @@ export default function ClaimPage() {
           <span className="invite-label">{t('invitation')}</span>
           <LanguageSwitcher />
         </div>
-        <h1>{spot?.groupName ?? t('joinGroup')}</h1>
-        {spot ? (
+        <h1>{(allowed && checked === revision && spot?.groupName) || t('joinGroup')}</h1>
+        {!allowed ? (
+          <>
+            <p role="status">
+              {t(connection?.phase === 'offline' ? 'shell:offline' : 'shell:staleConnection')}
+            </p>
+            <button type="button" onClick={connection?.retry}>
+              {t('shell:retry')}
+            </button>
+          </>
+        ) : checked === revision && spot ? (
           <>
             <p>
               <Trans t={t} i18nKey="intended" values={{ name: spot.memberName }} />
@@ -100,7 +129,11 @@ export default function ClaimPage() {
                 <p>
                   <Trans t={t} i18nKey="confirm" values={{ name: user.name }} />
                 </p>
-                <button type="button" disabled={saving} onClick={confirm}>
+                <button
+                  type="button"
+                  disabled={saving || isUncertainWrite(error)}
+                  onClick={confirm}
+                >
                   {t('join', { name: spot.memberName })}
                 </button>
               </>
@@ -116,7 +149,7 @@ export default function ClaimPage() {
             )}
           </>
         ) : (
-          !error && <p role="status">{t('checking')}</p>
+          (!error || checked !== revision) && <p role="status">{t('checking')}</p>
         )}
         {error && <p role="alert">{errorMessage(error)}</p>}
         <Link to="/">{t('common:cancel')}</Link>

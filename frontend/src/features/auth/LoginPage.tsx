@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { returnPath } from '@/shared/returnPath'
 import { Link, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, ShieldCheck } from 'lucide-react'
@@ -66,9 +67,7 @@ export default function LoginPage({ user, onSessionChange }: Props) {
   }
 
   const returnTo = params.get('returnTo') ?? '/'
-  const safeReturn = /^\/(claim|account|g\/[1-9]\d*(\/(members|settings))?)$/.test(returnTo)
-    ? returnTo
-    : '/'
+  const safeReturn = returnPath(returnTo)
   const isGuest = user?.kind === 'Guest'
   const googleButton = google && (
     <button

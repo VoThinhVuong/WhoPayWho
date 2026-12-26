@@ -236,7 +236,7 @@ test('settlement review and replacement across creator and member sessions', asy
     await expect(page.getByText('Coffee', { exact: true })).toBeVisible()
 
     await setUp(bob).click()
-    await expect(bob.getByText(/Bob \(You\) pays Alice/)).toBeVisible()
+    await expect(bob.getByRole('link', { name: /Bob \(You\)/ })).toBeVisible()
     await expect(bob.getByRole('button', { name: 'Finalise', exact: true })).toHaveCount(0)
     await bob.getByLabel('Mode').selectOption('Direct')
     await expect(bob).toHaveURL(settlement + '/current/Direct')
@@ -303,6 +303,140 @@ test('settlement review and replacement across creator and member sessions', asy
     expect(replacement.preview.mode).toBe('Direct')
     expect(replacement.events.map((event: { title: string }) => event.title)).toEqual(['Train'])
     await expect(page.getByText('Included events (1)', { exact: true })).toBeVisible()
+  } finally {
+    await bob.close()
+  }
+})
+
+test('balance breakdown preserves live and saved member context across sessions', async ({
+  page,
+  browser,
+}) => {
+  const groupId = await create(page, 'Breakdown ' + Date.now())
+  const home = baseURL + '/g/' + groupId
+  const api = '/groups/' + groupId
+  const members: { id: number; name: string }[] = await (
+    await page.request.get(api + '/members')
+  ).json()
+  const aliceId = members.find((member) => member.name === 'Alice')!.id
+  const bobId = members.find((member) => member.name === 'Bob')!.id
+  const { token } = await (await page.request.get('/api/auth/csrf')).json()
+  const headers = { 'X-CSRF-TOKEN': token }
+
+  async function addEvent(title: string, date: string, total: number, payer: number) {
+    const response = await page.request.post(api + '/events', {
+      headers,
+      data: {
+        title,
+        date,
+        total,
+        split: 'Equal',
+        payments: [{ memberId: payer, amount: total }],
+        participants: members.map(({ id }) => ({ memberId: id })),
+      },
+    })
+    expect(response.ok()).toBeTruthy()
+    return (await response.json()).id as number
+  }
+
+  async function saveResult() {
+    const { mode, previewVersion } = await (await page.request.get(api + '/settlements')).json()
+    const response = await page.request.post(api + '/settlements/finalise', {
+      headers,
+      data: { mode, previewVersion },
+    })
+    expect(response.ok()).toBeTruthy()
+  }
+
+  await addEvent('Dinner', '2026-12-10', 900000, aliceId)
+  const tickets = await addEvent('Tickets', '2026-12-09', 120000, bobId)
+  await page.getByRole('link', { name: '3 members' }).click()
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: 'Bob' })
+    .getByRole('button', { name: 'Invite', exact: true })
+    .click()
+  const invitation = await page.getByLabel('Private link').inputValue()
+  const bob = await browser.newPage({ ignoreHTTPSErrors: true })
+
+  try {
+    await bob.goto(invitation)
+    await bob.getByText('Sign in or continue as guest').click()
+    await guest(bob, 'Bob')
+    await bob.getByText('Join as Bob').click()
+    await expect(bob).toHaveURL(home)
+    const openBreakdown = bob.getByRole('link', { name: 'See breakdown' })
+    await openBreakdown.focus()
+    await bob.keyboard.press('Enter')
+    const current = home + '/breakdown/current/Simplified/' + bobId
+    await expect(bob).toHaveURL(current)
+    const rows = bob.getByRole('link', { name: /Tickets|Dinner/ })
+    await expect(rows).toHaveText([/Tickets.*80[.,]000/s, /Dinner.*300[.,]000/s])
+    await expect(rows.first()).toHaveAccessibleName(/Positive 80[.,]000/)
+    await expect(rows.last()).toHaveAccessibleName(/Negative 300[.,]000/)
+    await expect(rows.last()).toContainText(/220[.,]000/)
+    await rows.first().click()
+    await expect(bob).toHaveURL(home + '/events/' + tickets)
+    await expect(bob.getByRole('heading', { name: 'Balance change for Bob' })).toBeVisible()
+    await expect(bob.getByText(/40[.,]000/).first()).toBeVisible()
+    await bob.goBack()
+    await expect(bob).toHaveURL(current)
+    await bob.getByRole('link', { name: 'See transfers' }).click()
+    await expect(bob).toHaveURL(home + '/settle/current/Simplified')
+
+    await saveResult()
+    await bob.goto(current)
+    await expect(bob.getByText('No events affect this member.', { exact: true })).toBeVisible()
+    await expect(rows).toHaveCount(0)
+    await bob.goto(home + '/settle/latest')
+    await bob.getByRole('link', { name: 'My breakdown', exact: true }).click()
+    const saved = home + '/breakdown/latest/' + bobId
+    await expect(bob).toHaveURL(saved)
+    await expect(rows.last()).toContainText(/220[.,]000/)
+
+    const reopen = await page.request.patch(api + '/events/' + tickets + '/accounting', {
+      headers,
+      data: { isAccountedFor: false },
+    })
+    expect(reopen.ok()).toBeTruthy()
+    expect((await page.request.delete(api + '/events/' + tickets, { headers })).ok()).toBeTruthy()
+    const rename = await page.request.patch(api + '/members/' + aliceId, {
+      headers,
+      data: { name: 'Alice renamed' },
+    })
+    expect(rename.ok()).toBeTruthy()
+    const liveDetailRequests: string[] = []
+    bob.on('request', (request) => {
+      if (request.url().endsWith(api + '/events/' + tickets)) liveDetailRequests.push(request.url())
+    })
+    await rows.first().click()
+    await expect(bob).toHaveURL(saved + '/events/' + tickets)
+    await expect(bob.getByRole('heading', { name: 'Tickets', exact: true })).toBeVisible()
+    await expect(bob.getByRole('heading', { name: 'Balance change for Bob' })).toBeVisible()
+    await expect(bob.getByText(/120[.,]000/).first()).toBeVisible()
+    await expect(bob.getByText('Alice', { exact: true }).first()).toBeVisible()
+    await expect(bob.getByText('Alice renamed', { exact: true })).toHaveCount(0)
+    await expect(bob.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0)
+    expect(liveDetailRequests).toEqual([])
+    for (const width of [360, 1280]) {
+      await bob.setViewportSize({ width, height: 850 })
+      for (const lang of ['vi', 'en']) {
+        await bob.locator('.gp-header select').selectOption(lang)
+        await expect(bob.locator('html')).toHaveAttribute('lang', lang)
+        await expect(bob.getByRole('heading', { name: 'Tickets', exact: true })).toBeVisible()
+        expect(await bob.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        )
+      }
+    }
+
+    await addEvent('Taxi', '2026-12-11', 300000, aliceId)
+    await saveResult()
+    await bob.reload()
+    await expect(bob.getByRole('alert')).toContainText(/replac|newer/i)
+    await bob.getByRole('link', { name: /Open (the )?latest/ }).click()
+    await expect(bob).toHaveURL(saved)
+    await expect(bob.getByRole('link', { name: /Taxi/ })).toBeVisible()
   } finally {
     await bob.close()
   }

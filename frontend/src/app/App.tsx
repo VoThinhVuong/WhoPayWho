@@ -1,5 +1,5 @@
 import './resources'
-import { returnPath } from '@/shared/returnPath'
+import { isRouteId, returnPath } from '@/shared/returnPath'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import {
   Link,
@@ -33,6 +33,8 @@ const EventEditorPage = lazy(() => import('@/features/events/EventEditorPage'))
 const EventDetailPage = lazy(() => import('@/features/events/EventDetailPage'))
 const GroupPage = lazy(() => import('@/features/group/GroupPage'))
 const SettlementPage = lazy(() => import('@/features/settlements/SettlementPage'))
+const BreakdownPage = lazy(() => import('@/features/breakdown/BreakdownPage'))
+const SavedEventDetailPage = lazy(() => import('@/features/breakdown/SavedEventDetailPage'))
 const MembersPage = lazy(() => import('@/features/members/MembersPage'))
 const GroupSettings = lazy(() => import('@/features/settings/GroupSettings'))
 const ClaimPage = lazy(() => import('@/features/claims/ClaimPage'))
@@ -131,7 +133,8 @@ function Refresh() {
 
 function GroupGate() {
   const { groupId = '' } = useParams()
-  const group = useGroup(groupId)
+  const validId = isRouteId(groupId)
+  const group = useGroup(groupId, validId)
   const { pathname } = useLocation()
   const { t } = useTranslation('shell')
   const gone = group.error instanceof ApiError && group.error.status === 404
@@ -143,6 +146,7 @@ function GroupGate() {
     toast.error(t('missing'))
     navigate('/', { replace: true })
   }, [gone, groupId, navigate, t])
+  if (!validId) return <Navigate replace to="/" />
   if (group.error)
     return (
       <>
@@ -200,6 +204,21 @@ export default function App() {
               />
               <Route path="members" element={<MembersPage />} />
               <Route path="settings" element={<GroupSettings />} />
+              <Route
+                path="breakdown/current/:mode/:memberId"
+                caseSensitive
+                element={<BreakdownPage source="current" />}
+              />
+              <Route
+                path="breakdown/latest/:memberId"
+                caseSensitive
+                element={<BreakdownPage source="latest" />}
+              />
+              <Route
+                path="breakdown/latest/:memberId/events/:eventId"
+                caseSensitive
+                element={<SavedEventDetailPage />}
+              />
               <Route path="settle" caseSensitive element={<SettlementPage />}>
                 <Route index element={null} />
                 <Route path="current/Direct" caseSensitive element={null} />

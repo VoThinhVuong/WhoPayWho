@@ -26,7 +26,7 @@ const labels = {
     'Khi một sự kiện có nhiều người trả tiền, thứ tự ghép cố định sẽ xác định ai trả cho ai. Các cách ghép khác cũng có thể công bằng như nhau.',
   ],
   transfers: ['Suggested transfers', 'Các khoản chuyển tiền đề xuất'],
-  direction: ['{{from}} pays {{to}}', '{{from}} trả cho {{to}}'],
+  directionLinks: ['<sender/> pays <recipient/>', '<sender/> trả cho <recipient/>'],
   ownName: ['{{name}} (You)', '{{name}} (Bạn)'],
   unknown: ['Member {{id}}', 'Thành viên {{id}}'],
   included: ['Included events ({{count}})', 'Sự kiện được tính ({{count}})'],

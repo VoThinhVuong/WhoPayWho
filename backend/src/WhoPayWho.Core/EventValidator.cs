@@ -1,110 +1,145 @@
 namespace WhoPayWho.Core;
 
+public sealed record EventValidationIssue(string Code, string Field, string Message,
+    int? MemberId = null, int? ItemIndex = null);
+
 public static class EventValidator
 {
-    public static IReadOnlyList<string> Validate(IReadOnlyList<Member> members, Event e, Currency currency = Currency.USD)
+    // Keep the CLI's text API while letting HTTP clients translate issues by code.
+    public static IReadOnlyList<string> Validate(IReadOnlyList<Member> members, Event e, Currency currency = Currency.USD) =>
+        [.. ValidateInputs(members, e, currency).Select(issue => issue.Message)];
+
+    public static IReadOnlyList<EventValidationIssue> ValidateInputs(IReadOnlyList<Member> members, Event e, Currency currency)
     {
-        var errors = new List<string>();
+        var errors = new List<EventValidationIssue>();
         var places = currency.DecimalPlaces();
-        void CheckAmount(decimal value, string field)
+        void CheckAmount(decimal value, string label, string path, int? member = null, int? index = null)
         {
             if (decimal.Round(value, places) != value)
-                errors.Add(places == 0 ? $"{field} must be whole VND." : $"{field} has more than {places} decimal places.");
+                errors.Add(new("currency_precision", path,
+                    places == 0 ? $"{label} must be whole VND." : $"{label} has more than {places} decimal places.", member, index));
         }
-        var memberIds = members.Select(m => m.Id).ToHashSet();
-        string Name(int id) => members.FirstOrDefault(m => m.Id == id)?.Name ?? $"member {id}";
+
+        var names = members.ToDictionary(m => m.Id, m => m.Name);
+        string Name(int id) => names.GetValueOrDefault(id) ?? $"member {id}";
         var sign = Math.Sign(e.Total);
+        if (string.IsNullOrWhiteSpace(e.Title)) errors.Add(new("required", "title", "Title is required."));
+        if (e.Total == 0) errors.Add(new("nonzero_total", "total", "Total must not be zero."));
+        CheckAmount(e.Total, "Total", "total");
 
-        if (string.IsNullOrWhiteSpace(e.Title)) errors.Add("Title is required.");
-        if (e.Total == 0) errors.Add("Total must not be zero.");
-        CheckAmount(e.Total, "Total");
-
-        if (e.Payments.Count == 0) errors.Add("At least one payer is required.");
-        foreach (var p in e.Payments)
+        if (e.Payments.Count == 0) errors.Add(new("required", "payments", "At least one payer is required."));
+        var payers = new HashSet<int>();
+        foreach (var (index, payment) in e.Payments.Index())
         {
-            if (!memberIds.Contains(p.MemberId)) errors.Add($"Payer {Name(p.MemberId)} is not a group member.");
-            CheckAmount(p.Amount, $"Payment by {Name(p.MemberId)}");
-            if (Math.Sign(p.Amount) != sign) errors.Add($"Payment by {Name(p.MemberId)} must have the same sign as the total.");
+            var id = payment.MemberId;
+            var path = $"payments[{index}]";
+            if (!names.ContainsKey(id))
+                errors.Add(new("unknown_member", $"{path}.memberId", $"Payer {Name(id)} is not a group member.", id));
+            if (!payers.Add(id))
+                errors.Add(new("duplicate_payer", $"{path}.memberId", "A payer is listed more than once.", id));
+            CheckAmount(payment.Amount, $"Payment by {Name(id)}", $"{path}.amount", id);
+            if (Math.Sign(payment.Amount) != sign)
+                errors.Add(new("payment_sign", $"{path}.amount", $"Payment by {Name(id)} must have the same sign as the total.", id));
         }
-        if (HasDuplicates(e.Payments.Select(p => p.MemberId))) errors.Add("A payer is listed more than once.");
-        if (e.Payments.Sum(p => p.Amount) != e.Total) errors.Add("Payments do not add up to the total.");
+        if (e.Payments.Sum(p => p.Amount) != e.Total)
+            errors.Add(new("payment_sum", "payments", "Payments do not add up to the total."));
 
-        if (e.Participants.Count == 0 && e.Split != SplitMethod.Itemized) errors.Add("At least one participant is required.");
-        foreach (var p in e.Participants)
+        if (e.Participants.Count == 0 && e.Split != SplitMethod.Itemized)
+            errors.Add(new("required", "participants", "At least one participant is required."));
+        var participants = new HashSet<int>();
+        var covered = e.Participants.Where(p => p.CoveredBy is not null).Select(p => p.MemberId).ToHashSet();
+        foreach (var (index, p) in e.Participants.Index())
         {
-            if (!memberIds.Contains(p.MemberId)) errors.Add($"Participant {Name(p.MemberId)} is not a group member.");
-            if (e.Split == SplitMethod.Percentage)
+            var id = p.MemberId;
+            var path = $"participants[{index}]";
+            if (!names.ContainsKey(id))
+                errors.Add(new("unknown_member", $"{path}.memberId", $"Participant {Name(id)} is not a group member.", id));
+            if (!participants.Add(id))
+                errors.Add(new("duplicate_participant", $"{path}.memberId", "A participant is listed more than once.", id));
+            if (e.Split != SplitMethod.Percentage)
+                CheckAmount(p.Value, $"Value for {Name(id)}", $"{path}.value", id);
+            else if (!HasTwoDecimals(p.Value))
+                errors.Add(new("percentage_precision", $"{path}.value", $"Percentage for {Name(id)} has more than 2 decimal places.", id));
+
+            switch (e.Split)
             {
-                if (!HasTwoDecimals(p.Value)) errors.Add($"Percentage for {Name(p.MemberId)} has more than 2 decimal places.");
+                case SplitMethod.Equal when p.Value != 0:
+                    errors.Add(new("unexpected_value", $"{path}.value", "Equal split takes no values.", id));
+                    break;
+                case SplitMethod.Itemized when p.Value != 0:
+                    errors.Add(new("unexpected_value", $"{path}.value", "People sharing the rest take no values.", id));
+                    break;
+                case SplitMethod.Exact when Math.Sign(p.Value) == -sign:
+                    errors.Add(new("exact_sign", $"{path}.value", "Exact amounts must have the same sign as the total.", id));
+                    break;
+                case SplitMethod.Percentage when p.Value < 0:
+                    errors.Add(new("negative_value", $"{path}.value", "Percentages must be zero or more.", id));
+                    break;
+                case SplitMethod.Proportional when p.Value < 0:
+                    errors.Add(new("negative_value", $"{path}.value", "Subtotals must be zero or more.", id));
+                    break;
             }
-            else CheckAmount(p.Value, $"Value for {Name(p.MemberId)}");
-        }
-        if (HasDuplicates(e.Participants.Select(p => p.MemberId))) errors.Add("A participant is listed more than once.");
 
-        var values = e.Participants.Select(p => p.Value).ToList();
+            if (p.CoveredBy is not int by) continue;
+            if (!names.ContainsKey(by))
+                errors.Add(new("unknown_member", $"{path}.coveredBy", $"Covering member {Name(by)} is not a group member.", by));
+            if (by == id)
+                errors.Add(new("self_cover", $"{path}.coveredBy", $"Participant {Name(id)} cannot cover themselves.", id));
+            else if (covered.Contains(by))
+                errors.Add(new("cover_chain", $"{path}.coveredBy", $"Member {Name(by)} covers someone but is covered too.", id));
+        }
+
         switch (e.Split)
         {
-            case SplitMethod.Equal:
-                if (values.Any(v => v != 0)) errors.Add("Equal split takes no values.");
+            case SplitMethod.Exact when e.Participants.Sum(p => p.Value) != e.Total:
+                errors.Add(new("exact_sum", "participants", "Exact amounts do not add up to the total."));
                 break;
-            case SplitMethod.Exact:
-                if (values.Any(v => Math.Sign(v) == -sign)) errors.Add("Exact amounts must have the same sign as the total.");
-                if (values.Sum() != e.Total) errors.Add("Exact amounts do not add up to the total.");
+            case SplitMethod.Percentage when e.Participants.Sum(p => p.Value) != 100:
+                errors.Add(new("percentage_sum", "participants", "Percentages do not add up to 100."));
                 break;
-            case SplitMethod.Percentage:
-                if (values.Any(v => v < 0)) errors.Add("Percentages must be zero or more.");
-                if (values.Sum() != 100) errors.Add("Percentages do not add up to 100.");
-                break;
-            case SplitMethod.Proportional:
-                if (values.Any(v => v < 0)) errors.Add("Subtotals must be zero or more.");
-                if (values.Sum() <= 0) errors.Add("Subtotals must add up to more than zero.");
+            case SplitMethod.Proportional when e.Participants.Sum(p => p.Value) <= 0:
+                errors.Add(new("proportional_sum", "participants", "Subtotals must add up to more than zero."));
                 break;
             case SplitMethod.Itemized:
-                if (values.Any(v => v != 0)) errors.Add("People sharing the rest take no values.");
-                ValidateItemization(e, memberIds, Name, CheckAmount, errors);
+                ValidateItemization(e, names, CheckAmount, errors);
                 break;
         }
-        if (e.Split != SplitMethod.Itemized && e.Itemization is not null) errors.Add("Only an itemized split has items.");
-
-        var covered = e.Participants.Where(p => p.CoveredBy is not null).Select(p => p.MemberId).ToHashSet();
-        foreach (var p in e.Participants.Where(p => p.CoveredBy is not null))
-        {
-            var by = p.CoveredBy!.Value;
-            if (!memberIds.Contains(by)) errors.Add($"Covering member {Name(by)} is not a group member.");
-            if (by == p.MemberId) errors.Add($"Participant {Name(p.MemberId)} cannot cover themselves.");
-            else if (covered.Contains(by)) errors.Add($"Member {Name(by)} covers someone but is covered too.");
-        }
-
+        if (e.Split != SplitMethod.Itemized && e.Itemization is not null)
+            errors.Add(new("unexpected_items", "itemization", "Only an itemized split has items."));
         return errors;
     }
 
-    private static void ValidateItemization(Event e, HashSet<int> memberIds, Func<int, string> name,
-        Action<decimal, string> checkAmount, List<string> errors)
+    private static void ValidateItemization(Event e, Dictionary<int, string> names,
+        Action<decimal, string, string, int?, int?> checkAmount, List<EventValidationIssue> errors)
     {
         if (e.Itemization is not { } it)
         {
-            errors.Add("An itemized split needs the bill before charges and the personal items.");
+            errors.Add(new("required", "itemization", "An itemized split needs the bill before charges and the personal items."));
             return;
         }
-        if (e.Total < 0) errors.Add("A refund cannot be itemized.");
-        if (it.Subtotal <= 0) errors.Add("The bill before charges must be more than zero.");
-        checkAmount(it.Subtotal, "The bill before charges");
-        foreach (var item in it.Items)
+        if (e.Total < 0) errors.Add(new("itemized_refund", "split", "A refund cannot be itemized."));
+        if (it.Subtotal <= 0)
+            errors.Add(new("positive_amount", "itemization.subtotal", "The bill before charges must be more than zero."));
+        checkAmount(it.Subtotal, "The bill before charges", "itemization.subtotal", null, null);
+        foreach (var (index, item) in it.Items.Index())
         {
-            if (!memberIds.Contains(item.MemberId)) errors.Add($"Item owner {name(item.MemberId)} is not a group member.");
-            if (item.Amount <= 0) errors.Add($"Item for {name(item.MemberId)} must be more than zero.");
-            checkAmount(item.Amount, $"Item for {name(item.MemberId)}");
+            var id = item.MemberId;
+            var path = $"itemization.items[{index}]";
+            if (!names.TryGetValue(id, out var name))
+            {
+                name = $"member {id}";
+                errors.Add(new("unknown_member", $"{path}.memberId", $"Item owner {name} is not a group member.", id, index));
+            }
+            if (item.Amount <= 0)
+                errors.Add(new("positive_amount", $"{path}.amount", $"Item for {name} must be more than zero.", id, index));
+            checkAmount(item.Amount, $"Item for {name}", $"{path}.amount", id, index);
         }
         var shared = it.Subtotal - it.Items.Sum(i => i.Amount);
-        if (shared < 0) errors.Add("Personal items add up to more than the bill before charges.");
-        if (shared > 0 && e.Participants.Count == 0) errors.Add("Someone must share the rest of the bill.");
+        if (shared < 0)
+            errors.Add(new("items_exceed_subtotal", "itemization.items", "Personal items add up to more than the bill before charges."));
+        if (shared > 0 && e.Participants.Count == 0)
+            errors.Add(new("remainder_participants", "participants", "Someone must share the rest of the bill."));
     }
 
     public static bool HasTwoDecimals(decimal value) => decimal.Round(value, 2) == value;
-
-    private static bool HasDuplicates(IEnumerable<int> ids)
-    {
-        var seen = new HashSet<int>();
-        return ids.Any(id => !seen.Add(id));
-    }
 }

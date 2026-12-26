@@ -39,6 +39,17 @@ public class ValidationTests
         { "value on itemized sharer", Itemized(30, 30, [], A) with { Participants = [new(A, 5)] } },
     };
 
+    [Fact]
+    public void Structured_errors_identify_the_offending_item_and_participant()
+    {
+        var bill = Itemized(30, 30, [new(A, 10), new(B, 5.5m)], C) with { Participants = [new(C, CoveredBy: C)] };
+        var issues = EventValidator.ValidateInputs(Members, bill, Currency.VND);
+        Assert.Contains(issues, issue => issue.Code == "self_cover" &&
+            issue.Field == "participants[0].coveredBy" && issue.MemberId == C);
+        Assert.Contains(issues, issue => issue.Code == "currency_precision" &&
+            issue.Field == "itemization.items[1].amount" && issue.MemberId == B && issue.ItemIndex == 1);
+    }
+
     [Theory]
     [MemberData(nameof(Invalid))]
     public void Rejects(string _, Event e) => Assert.NotEmpty(Validate(e));

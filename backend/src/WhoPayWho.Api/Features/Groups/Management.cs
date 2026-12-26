@@ -28,7 +28,7 @@ internal static class Management
     internal static async Task<DashboardResponse> Dashboard(int userId, AppDbContext db, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
-        var rows = await new SettlementService(db).ActiveRows().AsNoTracking()
+        var rows = await SettlementService.ActiveRows(db).AsNoTracking()
             .Where(g => g.Memberships.Any(m => m.UserId == userId)).OrderBy(g => g.Id).ToListAsync(ct);
         await tx.CommitAsync(ct);
         var groups = rows.Where(g => !g.RequiresReconciliation).Select(row =>

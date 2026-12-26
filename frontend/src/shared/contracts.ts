@@ -1574,6 +1574,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
             };
         };
         put?: never;
@@ -1682,6 +1691,15 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
             };
         };
         put?: never;
@@ -1746,6 +1764,15 @@ export interface paths {
                 };
                 /** @description Conflict */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1825,6 +1852,20 @@ export interface components {
             /** Format: int32 */
             id: number | string;
             name: null | string;
+        };
+        AttributedObligation: {
+            /** Format: double */
+            amount: number | string;
+            /** Format: int32 */
+            eventId: null | number | string;
+            /** Format: int32 */
+            fromId: number | string;
+            /** Format: int32 */
+            id: number | string;
+            /** Format: int32 */
+            repaymentId: null | number | string;
+            /** Format: int32 */
+            toId: number | string;
         };
         BalanceResponse: {
             /** Format: double */
@@ -2004,9 +2045,23 @@ export interface components {
             title?: null | string;
             type?: null | string;
         };
-        ExplainedTransfer: {
+        /** @enum {unknown} */
+        EvidenceKind: "Cancellation" | "Direct" | "Chain" | "Reassignment";
+        EvidenceLeg: {
+            /** Format: int32 */
+            fromId: number | string;
+            /** Format: int32 */
+            obligationId: null | number | string;
+            /** Format: int32 */
+            toId: number | string;
+            /** Format: int32 */
+            transferId: null | number | string;
+        };
+        ExplainedTransferResponse: {
             note: null | string;
             transfer: components["schemas"]["Transfer"];
+            /** Format: int32 */
+            transferId?: null | number | string;
         };
         ExplanationLine: {
             /** Format: date */
@@ -2029,7 +2084,7 @@ export interface components {
             balance: number | string;
             events: components["schemas"]["ExplanationLine"][];
             member: components["schemas"]["Member"];
-            transfers: components["schemas"]["ExplainedTransfer"][];
+            transfers: components["schemas"]["ExplainedTransferResponse"][];
         };
         FinaliseRequest: {
             mode: string;
@@ -2079,18 +2134,22 @@ export interface components {
             /** Format: double */
             balance: number | string;
             events: components["schemas"]["ExplanationLine"][];
+            evidence: components["schemas"]["SettlementEvidence"][];
             groupRevision: string;
             member: components["schemas"]["Member"];
-            transfers: components["schemas"]["ExplainedTransfer"][];
+            obligations: components["schemas"]["AttributedObligation"][];
+            transfers: components["schemas"]["ExplainedTransferResponse"][];
         };
         LiveSettlementResponse: {
             currency: string;
+            evidence: components["schemas"]["SettlementEvidence"][];
             groupRevision: string;
             includedEventIds: (number | string)[];
             includedEvents: components["schemas"]["IncludedEventSummary"][];
             members: components["schemas"]["Member"][];
             mode: string;
             note: null | string;
+            obligations: components["schemas"]["AttributedObligation"][];
             previewVersion: string;
             transfers: components["schemas"]["Transfer"][];
         };
@@ -2133,6 +2192,14 @@ export interface components {
             title?: null | string;
             type?: null | string;
         };
+        SettlementEvidence: {
+            /** Format: double */
+            amount: number | string;
+            /** Format: int32 */
+            id: number | string;
+            kind: components["schemas"]["EvidenceKind"];
+            legs: components["schemas"]["EvidenceLeg"][];
+        };
         /** @enum {unknown} */
         SettlementMode: "Simplified" | "Direct" | null;
         SettlementResponse: {
@@ -2145,7 +2212,9 @@ export interface components {
         };
         SettlementSnapshot: {
             events: components["schemas"]["Event"][];
+            evidence?: null | components["schemas"]["SettlementEvidence"][];
             explanations: components["schemas"]["ExplanationResponse"][];
+            obligations?: null | components["schemas"]["AttributedObligation"][];
             preview: components["schemas"]["SettlementResponse"];
             /** Format: int32 */
             schemaVersion: number | string;

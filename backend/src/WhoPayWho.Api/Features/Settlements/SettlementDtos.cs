@@ -13,7 +13,8 @@ public sealed record IncludedEventSummary(int Id, string Title, DateOnly Date, d
 
 public sealed record LiveSettlementResponse(string Mode, string Currency, int[] IncludedEventIds,
     IReadOnlyList<Transfer> Transfers, string? Note, string PreviewVersion,
-    IReadOnlyList<Member> Members, IncludedEventSummary[] IncludedEvents, string GroupRevision);
+    IReadOnlyList<Member> Members, IncludedEventSummary[] IncludedEvents, string GroupRevision,
+    IReadOnlyList<AttributedObligation> Obligations, IReadOnlyList<SettlementEvidence> Evidence);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record FinaliseRequest(string Mode, string PreviewVersion);
@@ -21,12 +22,18 @@ public sealed record FinaliseRequest(string Mode, string PreviewVersion);
 public sealed record ExplanationLine(int EventId, string Title, DateOnly Date, decimal Paid, decimal Share,
     decimal Net, IReadOnlyList<Item> Items, decimal RunningBalance);
 
+public sealed record ExplainedTransferResponse(Transfer Transfer, string? Note,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TransferId = null);
+
 public sealed record ExplanationResponse(Member Member, ExplanationLine[] Events, decimal Balance,
-    IReadOnlyList<ExplainedTransfer> Transfers);
+    IReadOnlyList<ExplainedTransferResponse> Transfers);
 
 public sealed record LiveExplanationResponse(Member Member, ExplanationLine[] Events, decimal Balance,
-    IReadOnlyList<ExplainedTransfer> Transfers, string GroupRevision);
+    IReadOnlyList<ExplainedTransferResponse> Transfers, string GroupRevision,
+    IReadOnlyList<AttributedObligation> Obligations, IReadOnlyList<SettlementEvidence> Evidence);
 
 /// <summary>Complete result as reviewed, independent of subsequent changes to source events.</summary>
 public sealed record SettlementSnapshot(int SchemaVersion, DateTimeOffset SettledAt, SettlementResponse Preview,
-    IReadOnlyList<Event> Events, ExplanationResponse[] Explanations);
+    IReadOnlyList<Event> Events, ExplanationResponse[] Explanations,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<AttributedObligation>? Obligations = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<SettlementEvidence>? Evidence = null);

@@ -13,6 +13,7 @@ using WhoPayWho.Api.Features.Auth;
 using WhoPayWho.Api.Features.Events;
 using WhoPayWho.Api.Features.Groups;
 using WhoPayWho.Api.Features.Settlements;
+using WhoPayWho.Core;
 
 namespace WhoPayWho.Api.Tests;
 
@@ -41,7 +42,7 @@ public class SettlementTests(PostgresFixture postgres) : IClassFixture<PostgresF
     };
 
     private static async Task<LiveSettlementResponse> Preview(HttpClient client, string url) =>
-        (await client.GetFromJsonAsync<LiveSettlementResponse>(url + "/settlements"))!;
+        (await client.GetFromJsonAsync<LiveSettlementResponse>(url + "/settlements", Json))!;
 
     private static Task<HttpResponseMessage> Finalise(HttpClient client, string url, LiveSettlementResponse plan) =>
         client.PostAsJsonAsync(url + "/settlements/finalise", new { plan.Mode, plan.PreviewVersion });
@@ -87,15 +88,17 @@ public class SettlementTests(PostgresFixture postgres) : IClassFixture<PostgresF
         Assert.Equal(HttpStatusCode.NoContent, (await leader.GetAsync(latest)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await Finalise(member, url, plan)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await Finalise(leader, url, plan with { Mode = "Direct" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Finalise(leader, url,
+            plan with { PreviewVersion = $"{groupId}:{plan.Mode}:{plan.GroupRevision}" })).StatusCode);
         var explanationUrl = $"{url}/members/{bob.Id}/explanation";
-        var explanation = await member.GetFromJsonAsync<LiveExplanationResponse>(explanationUrl);
+        var explanation = await member.GetFromJsonAsync<LiveExplanationResponse>(explanationUrl, Json);
         Assert.Equal([80000m, -220000m], explanation!.Events.Select(line => line.RunningBalance));
         Assert.Equal(explanation.Balance, explanation.Events.Last().RunningBalance);
         Assert.Equal(plan.GroupRevision, explanation.GroupRevision);
-        var direct = await member.GetFromJsonAsync<LiveSettlementResponse>(url + "/settlements?mode=Direct");
+        var direct = await member.GetFromJsonAsync<LiveSettlementResponse>(url + "/settlements?mode=Direct", Json);
         Assert.Equal(plan.GroupRevision, direct!.GroupRevision);
         Assert.NotEqual(plan.PreviewVersion, direct.PreviewVersion);
-        var directExplanation = await member.GetFromJsonAsync<LiveExplanationResponse>(explanationUrl + "?mode=Direct");
+        var directExplanation = await member.GetFromJsonAsync<LiveExplanationResponse>(explanationUrl + "?mode=Direct", Json);
         Assert.Equal(plan.GroupRevision, directExplanation!.GroupRevision);
         var detailUrl = $"{url}/events/{second}";
         var detail = await member.GetFromJsonAsync<EventDetailResponse>(detailUrl, Json);
@@ -106,6 +109,12 @@ public class SettlementTests(PostgresFixture postgres) : IClassFixture<PostgresF
         Assert.DoesNotContain("groupRevision", await member.GetStringAsync(latest));
         var frozen = await member.GetFromJsonAsync<SettlementSnapshot>(latest, Json);
         Assert.Equal([560000m, -220000m, -340000m], frozen!.Explanations.Select(e => e.Balance));
+        Assert.Equal(2, frozen.SchemaVersion);
+        Assert.Equal(plan.Transfers, frozen.Preview.Transfers);
+        Assert.Equal(plan.Obligations, frozen.Obligations);
+        Assert.Equal(JsonSerializer.Serialize(plan.Evidence, Json), JsonSerializer.Serialize(frozen.Evidence, Json));
+        var frozenBob = frozen.Explanations.Single(e => e.Member.Id == bob.Id);
+        Assert.Equal(JsonSerializer.Serialize(explanation.Transfers, Json), JsonSerializer.Serialize(frozenBob.Transfers, Json));
         var empty = await Preview(member, url);
         Assert.Empty(empty.IncludedEventIds);
         Assert.Empty(empty.IncludedEvents);
@@ -133,6 +142,120 @@ public class SettlementTests(PostgresFixture postgres) : IClassFixture<PostgresF
         Assert.Equal([second, taxi], replacement!.Preview.IncludedEventIds);
         Assert.Equal(120000m, replacement.Events.First().Total);
         Assert.Equal(bob.Id, replacement.Events.First().Payments.Single().MemberId);
+        Assert.Contains(replacement.Obligations!, o => o.EventId == second);
+    }
+
+    [Fact]
+    public async Task Finalisation_reuses_one_calculation_and_member_reads_include_complete_relevant_exchanges()
+    {
+        var calls = 0;
+        var fail = false;
+        await using var factory = Factory();
+        await using var app = factory.WithWebHostBuilder(b => b.ConfigureServices(services =>
+            services.AddSingleton<SettlementCalculator>((group, ct) =>
+            {
+                Interlocked.Increment(ref calls);
+                if (fail) throw new SettlementCalculationException("Test calculation failure");
+                return Explainer.Calculate(group, ct);
+            })));
+        using var client = app.CreateClient();
+        await client.RegisterAsync("Owner");
+        var group = await client.PostAsJsonAsync("/groups", new { name = "Exchange", memberNames = new[] { "B", "C", "D", "E", "F" } });
+        var groupId = (await group.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<GroupResponse>())!.Id;
+        var url = $"/groups/{groupId}";
+        var members = (await client.GetFromJsonAsync<MemberResponse[]>(url + "/members"))!;
+        var ids = members.Select(m => m.Id).ToArray();
+        var a = ids[0];
+        var b = ids[1];
+        var c = ids[2];
+        var d = ids[3];
+        var e = ids[4];
+        var f = ids[5];
+        var first = await Create(client, url + "/events", Bill(c, 6, "2026-12-01", a));
+        var second = await Create(client, url + "/events", Bill(d, 4, "2026-12-02", a));
+        var third = await Create(client, url + "/events", Bill(c, 4, "2026-12-03", b));
+        var fourth = await Create(client, url + "/events", Bill(d, 6, "2026-12-04", b));
+        var unrelated = await Create(client, url + "/events", Bill(f, 33, "2026-12-05", e));
+        (await client.GetAsync(url + "/balances")).EnsureSuccessStatusCode();
+        Assert.Equal(0, calls);
+        var plan = await Preview(client, url);
+        Assert.Equal(1, calls);
+        Assert.Equal(3, plan.Transfers.Count);
+        Assert.Contains(new Transfer(a, c, 10), plan.Transfers);
+        var mine = (await client.GetFromJsonAsync<LiveExplanationResponse>($"{url}/members/{a}/explanation", Json))!;
+        Assert.Equal(2, mine.Evidence.Count);
+        var exchange = Assert.Single(mine.Evidence, evidence => evidence.Kind == EvidenceKind.Reassignment);
+        Assert.Equal(4, exchange.Amount);
+        Assert.Equal(4, exchange.Legs.Count);
+        Assert.Equal(2, exchange.Legs.Count(leg => leg.TransferId.HasValue));
+        Assert.Contains(mine.Obligations, o => o.EventId == third);
+        Assert.DoesNotContain(mine.Obligations, o => o.EventId == fourth || o.EventId == unrelated);
+        Assert.Equal([first, second], mine.Events.Select(ln => ln.EventId));
+
+        var before = calls;
+        fail = true;
+        var failed = await Finalise(client, url, plan);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, failed.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.GetAsync(url + "/settlements/latest")).StatusCode);
+        Assert.Equal(before + 1, calls);
+        fail = false;
+        Assert.Equal(plan.IncludedEventIds, (await Preview(client, url)).IncludedEventIds);
+
+        before = calls;
+        var saved = await Finalise(client, url, plan);
+        Assert.Equal(before + 1, calls);
+        var snapshot = await saved.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<SettlementSnapshot>(Json);
+        Assert.Equal(6, snapshot!.Explanations.Length);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(url + "/settlements/latest")).StatusCode);
+        Assert.Equal(before + 1, calls);
+
+        var pending = await Create(client, url + "/events", Bill(f, 7, "2026-12-06", e));
+        var next = await Preview(client, url);
+        fail = true;
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await Finalise(client, url, next)).StatusCode);
+        var latest = await client.GetFromJsonAsync<SettlementSnapshot>(url + "/settlements/latest", Json);
+        Assert.Equal(snapshot.Preview.PreviewVersion, latest!.Preview.PreviewVersion);
+        fail = false;
+        Assert.Equal([pending], (await Preview(client, url)).IncludedEventIds);
+    }
+
+    [Fact]
+    public async Task Legacy_snapshot_preserves_notes_figures_and_frozen_members()
+    {
+        await using var factory = Factory();
+        using var client = factory.CreateClient();
+        await client.RegisterAsync("LegacyOwner");
+        var groupId = await Create(client, "/groups", new { name = "Legacy", memberNames = new[] { "Placeholder" } });
+        var url = $"/groups/{groupId}";
+        var spot = (await client.GetFromJsonAsync<MemberResponse[]>(url + "/members"))!.Single(m => m.IsPlaceholder);
+        Assert.True(spot.CanRemove);
+        var json = $$"""
+            {
+              "schemaVersion": 1,
+              "settledAt": "2026-12-01T00:00:00Z",
+              "preview": { "mode": "Direct", "currency": "VND", "includedEventIds": [123],
+                "transfers": [{ "fromId": {{spot.Id}}, "toId": 100, "amount": 21 }],
+                "note": "Legacy preview note.", "previewVersion": "previous" },
+              "events": [],
+              "explanations": [{ "member": { "id": {{spot.Id}}, "name": "Frozen name" },
+                "events": [], "balance": -21, "transfers": [
+                  { "transfer": { "fromId": {{spot.Id}}, "toId": 100, "amount": 21 }, "note": "Legacy member note." }
+                ] }]
+            }
+            """;
+        await using var db = postgres.NewContext();
+        await db.Groups.Where(g => g.Id == groupId).ExecuteUpdateAsync(s => s.SetProperty(g => g.LatestSettlement, json));
+        var saved = (await client.GetFromJsonAsync<SettlementSnapshot>(url + "/settlements/latest", Json))!;
+        Assert.Equal(1, saved.SchemaVersion);
+        Assert.Equal("Legacy preview note.", saved.Preview.Note);
+        Assert.Equal(21, Assert.Single(saved.Preview.Transfers).Amount);
+        Assert.Equal(-21, Assert.Single(saved.Explanations).Balance);
+        Assert.Equal("Frozen name", Assert.Single(saved.Explanations).Member.Name);
+        Assert.Equal("Legacy member note.", Assert.Single(Assert.Single(saved.Explanations).Transfers).Note);
+        Assert.DoesNotContain("transferId", await client.GetStringAsync(url + "/settlements/latest"));
+        Assert.Null(saved.Obligations);
+        Assert.Null(saved.Evidence);
+        Assert.False((await client.GetFromJsonAsync<MemberResponse>($"{url}/members/{spot.Id}"))!.CanRemove);
     }
 
     // Simulate failure after writing the checklist and snapshot, before the outer transaction commits.

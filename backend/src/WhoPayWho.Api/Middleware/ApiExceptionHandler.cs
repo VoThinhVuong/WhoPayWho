@@ -14,13 +14,15 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : I
         {
             ConflictException error => (409, error.Message, error.Code),
             DomainException error => (400, error.Message, "invalid_input"),
+            SettlementCalculationException => (503, "The settlement could not be calculated. Refresh to try again.", "settlement_unavailable"),
             DbUpdateException { InnerException: PostgresException
                 { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ix_memberships_group_id_name" } }
                 => (409, "That name is already taken in this group.", "duplicate_member"),
             _ => (0, "", "")
         };
         if (status == 0) return false;
-        logger.LogInformation("Request rejected: {Status} {Detail}", status, detail);
+        if (status == 503) logger.LogWarning(exception, "Settlement calculation failed");
+        else logger.LogInformation("Request rejected: {Status} {Detail}", status, detail);
         context.Response.Headers.CacheControl = "no-store";
         var extensions = new Dictionary<string, object?> { ["code"] = code };
         if (exception is ConflictException { Indices: { } indices }) extensions["indices"] = indices;

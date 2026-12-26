@@ -9,14 +9,18 @@ using WhoPayWho.Core;
 
 namespace WhoPayWho.Api.Features.Settlements;
 
-public sealed class SettlementService(AppDbContext db) : ISettlementService
+public sealed class SettlementService(AppDbContext db, SettlementCalculator calculate) : ISettlementService
 {
+    // Larger groups can each allocate several MiB of subset tables. Bound that work per process.
+    private const int LargeGroupSize = 17;
+    private static readonly SemaphoreSlim LargeCalculations = new(4, 4);
+
     private static readonly JsonSerializerOptions SnapshotJson = new(JsonSerializerDefaults.Web)
     {
-        Converters = { new JsonStringEnumConverter<SplitMethod>() }
+        Converters = { new JsonStringEnumConverter<SplitMethod>(), new JsonStringEnumConverter<EvidenceKind>() }
     };
 
-    internal IQueryable<GroupRow> ActiveRows() => db.Groups.AsSplitQuery()
+    internal static IQueryable<GroupRow> ActiveRows(AppDbContext db) => db.Groups.AsSplitQuery()
         .Include(g => g.Memberships)
         .Include(g => g.Events.Where(e => !e.IsAccountedFor)).ThenInclude(e => e.Payments)
         .Include(g => g.Events.Where(e => !e.IsAccountedFor)).ThenInclude(e => e.Participants)
@@ -33,52 +37,70 @@ public sealed class SettlementService(AppDbContext db) : ISettlementService
     }
 
     public async Task<Group> Load(int groupId, SettlementMode? mode, CancellationToken ct) =>
-        ActiveGroup(await ActiveRows().AsNoTracking().SingleAsync(g => g.Id == groupId, ct), mode);
+        ActiveGroup(await ActiveRows(db).AsNoTracking().SingleAsync(g => g.Id == groupId, ct), mode);
+
+    private async ValueTask<SettlementCalculation> Calculate(Group group, CancellationToken ct)
+    {
+        if (group.Mode != SettlementMode.Simplified || group.Members.Count < LargeGroupSize)
+            return calculate(group, ct);
+
+        await LargeCalculations.WaitAsync(ct);
+        try { return calculate(group, ct); }
+        finally { LargeCalculations.Release(); }
+    }
 
     public async Task<LiveSettlementResponse> Preview(int groupId, SettlementMode? mode, CancellationToken ct)
     {
-        var row = await ActiveRows().AsNoTracking().SingleAsync(g => g.Id == groupId, ct);
+        var row = await ActiveRows(db).AsNoTracking().SingleAsync(g => g.Id == groupId, ct);
         var group = ActiveGroup(row, mode);
-        var preview = Preview(group, row.CalculationVersion);
+        var calculation = await Calculate(group, ct);
+        var preview = Preview(group, row, calculation);
         return new(preview.Mode, preview.Currency, preview.IncludedEventIds, preview.Transfers,
             preview.Note, preview.PreviewVersion, group.Members,
             [.. group.Events.Select(e => new IncludedEventSummary(e.Id, e.Title, e.Date, e.Total))],
-            GroupAccess.Revision(row));
+            GroupAccess.Revision(row), calculation.Obligations, calculation.Evidence);
     }
 
-    private static SettlementResponse Preview(Group group, long version)
+    private static string PreviewVersion(Group group, GroupRow row) =>
+        $"{group.Id}:{group.Mode}:{Explainer.AlgorithmVersion}:{GroupAccess.Revision(row)}";
+
+    private static SettlementResponse Preview(Group group, GroupRow row, SettlementCalculation calculation)
     {
-        var transfers = Explainer.SettlerFor(group.Mode).Settle(group);
         var note = group.Mode == SettlementMode.Direct && group.Events.Any(e => e.Payments.Count > 1)
             ? "With several payers, a fixed matching order determines who pays whom. Other matches can be equally fair."
             : null;
         return new(group.Mode.ToString(), group.Currency.ToString(), [.. group.Events.Select(e => e.Id)],
-            transfers, note, $"{group.Id}:{group.Mode}:{version}");
+            calculation.Transfers, note, PreviewVersion(group, row));
     }
 
     public async Task<LiveExplanationResponse?> ExplainCurrent(int groupId, int memberId, SettlementMode? mode, CancellationToken ct)
     {
-        var row = await ActiveRows().AsNoTracking().SingleAsync(g => g.Id == groupId, ct);
+        var row = await ActiveRows(db).AsNoTracking().SingleAsync(g => g.Id == groupId, ct);
         var group = ActiveGroup(row, mode);
         if (!group.Members.Any(m => m.Id == memberId)) return null;
-        var explanation = Explain(group, memberId);
+        var calculation = await Calculate(group, ct);
+        var explanation = Explain(calculation, memberId);
+        var evidence = calculation.EvidenceFor(memberId);
+        var obligationIds = evidence.SelectMany(c => c.Legs).Select(l => l.ObligationId)
+            .OfType<int>().ToHashSet();
         return new(explanation.Member, explanation.Events, explanation.Balance, explanation.Transfers,
-            GroupAccess.Revision(row));
+            GroupAccess.Revision(row), [.. calculation.Obligations.Where(o => obligationIds.Contains(o.Id))], evidence);
     }
 
-    public static ExplanationResponse Explain(Group group, int memberId)
+    private static ExplanationResponse Explain(SettlementCalculation calculation, int memberId)
     {
-        var result = Explainer.Explain(group, memberId);
+        var result = Explainer.Explain(calculation, memberId);
         decimal running = 0;
         var lines = result.Events.Select(e => new ExplanationLine(e.EventId, e.Title, e.Date,
             e.Paid, e.Share, e.Net, e.Items, running += e.Net)).ToArray();
-        return new(result.Member, lines, result.Balance, result.Transfers);
+        return new(result.Member, lines, result.Balance,
+            [.. result.Transfers.Select(t => new ExplainedTransferResponse(t.Transfer, t.Note, t.TransferId))]);
     }
 
     // The group endpoint filter holds the group lock until the version increment commits.
     public async Task<SettlementSnapshot?> Finalise(int groupId, int userId, FinaliseRequest request, CancellationToken ct)
     {
-        var row = await ActiveRows().SingleAsync(g => g.Id == groupId, ct);
+        var row = await ActiveRows(db).SingleAsync(g => g.Id == groupId, ct);
         if (row.CreatorUserId != userId) return null;
         var mode = request.Mode switch
         {
@@ -87,12 +109,13 @@ public sealed class SettlementService(AppDbContext db) : ISettlementService
             _ => throw new DomainException("Mode must be Simplified or Direct.")
         };
         var group = ActiveGroup(row, mode);
-        var preview = Preview(group, row.CalculationVersion);
-        if (preview.PreviewVersion != request.PreviewVersion || group.Events.Count == 0)
+        if (PreviewVersion(group, row) != request.PreviewVersion || group.Events.Count == 0)
             throw new ConflictException("The preview has changed or contains no events. Refresh the preview.");
 
-        var snapshot = new SettlementSnapshot(1, DateTimeOffset.UtcNow, preview, group.Events,
-            [.. group.Members.Select(m => Explain(group, m.Id))]);
+        var calculation = await Calculate(group, ct);
+        var preview = Preview(group, row, calculation);
+        var snapshot = new SettlementSnapshot(2, DateTimeOffset.UtcNow, preview, group.Events,
+            [.. group.Members.Select(m => Explain(calculation, m.Id))], calculation.Obligations, calculation.Evidence);
         row.LatestSettlement = JsonSerializer.Serialize(snapshot, SnapshotJson);
         row.SettledAt = snapshot.SettledAt;
         foreach (var e in row.Events) e.IsAccountedFor = true;

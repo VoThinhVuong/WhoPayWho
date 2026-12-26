@@ -63,7 +63,7 @@ public class OutingTests(PostgresFixture postgres) : IClassFixture<PostgresFixtu
         Assert.Equal(mode, plan!.Mode);
         Transfer[] expected = mode == "Direct"
             ? [new(binh, an, 20), new(chi, an, 20), new(chi, dung, 10), new(em, dung, 10)]
-            : [new(chi, an, 30), new(binh, dung, 20), new(em, an, 10)];
+            : [new(binh, dung, 20), new(chi, an, 30), new(em, an, 10)];
         Assert.Equal(expected, plan.Transfers);
 
         var explanationUrl = $"{url}/members/{binh}/explanation{query}";

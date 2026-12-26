@@ -6,7 +6,9 @@ import { z } from 'zod'
 import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { ArrowDownLeft, ArrowUpRight, ChevronRight, Plus, UsersRound } from 'lucide-react'
-import { createGroup } from '@/shared/api'
+import { createGroup, isUncertainWrite } from '@/shared/api'
+import { useServerActionsAllowed } from '@/shared/connection'
+import { useUpdateBlocker } from '@/app/pwa/updateBlockers'
 import { errorMessage } from '@/shared/i18n'
 import { refreshGroups, useAccount, useDashboard, useGroups } from '@/shared/queries'
 import { AmountCard, Avatar, Button, EmptyState, Money, PageHeader, Skeleton } from '@/shared/ui'
@@ -23,6 +25,8 @@ function CreateGroup({ creator, close }: { creator: string; close: () => void })
   const navigate = useNavigate()
   const editor = useMemberNames([creator], true)
   const [error, setError] = useState<unknown>()
+  const allowed = useServerActionsAllowed() && !isUncertainWrite(error)
+  useUpdateBlocker(true)
   const {
     register,
     handleSubmit,
@@ -33,6 +37,7 @@ function CreateGroup({ creator, close }: { creator: string; close: () => void })
   })
 
   const submit = handleSubmit(async (values) => {
+    if (!allowed || !navigator.onLine) return
     setError(undefined)
     const memberNames = editor.validate()
     if (!memberNames) return
@@ -69,7 +74,7 @@ function CreateGroup({ creator, close }: { creator: string; close: () => void })
           </label>
           <MemberNames editor={editor} />
           {!!error && !editor.conflicts.length && <p role="alert">{errorMessage(error)}</p>}
-          <Button busy={isSubmitting} type="submit" disabled={editor.remaining < 0}>
+          <Button busy={isSubmitting} type="submit" disabled={!allowed || editor.remaining < 0}>
             {t('create')}
           </Button>
         </fieldset>
@@ -81,12 +86,13 @@ function CreateGroup({ creator, close }: { creator: string; close: () => void })
 export default function Dashboard() {
   const { t } = useTranslation('groups')
   const [creating, setCreating] = useState(false)
+  const allowed = useServerActionsAllowed()
   const { data: account } = useAccount()
   const dashboard = useDashboard()
   const pending = dashboard.data?.groupsPendingReview ?? []
   const metadata = useGroups(pending.length > 0)
   const error = dashboard.error || (pending.length > 0 && metadata.error)
-  if (error)
+  if (error && !dashboard.data)
     return (
       <EmptyState>
         <p role="alert">{errorMessage(error)}</p>
@@ -135,7 +141,7 @@ export default function Dashboard() {
       )}
       <div className="gd-heading">
         <h2>{t('title')}</h2>
-        <Button onClick={() => setCreating(true)}>
+        <Button disabled={!allowed} onClick={() => setCreating(true)}>
           <Plus size={18} aria-hidden />
           {t('create')}
         </Button>

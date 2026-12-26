@@ -12,6 +12,7 @@ import './preview.css'
 interface LoginProps {
   onSubmit: (username: string, password: string, register: boolean) => void
   busy: boolean
+  submitDisabled?: boolean
   error: string
   sample?: boolean
   alternatives?: React.ReactNode
@@ -35,7 +36,7 @@ function Brand() {
   )
 }
 
-function Credentials({ onSubmit, busy, error, sample, alternatives }: LoginProps) {
+function Credentials({ onSubmit, busy, submitDisabled, error, sample, alternatives }: LoginProps) {
   const { t } = useTranslation('auth', { i18n, lng: sample ? 'en' : undefined })
   const [register, setRegister] = useState(false)
   const [visible, setVisible] = useState(false)
@@ -56,7 +57,7 @@ function Credentials({ onSubmit, busy, error, sample, alternatives }: LoginProps
         autoComplete={sample ? 'off' : 'on'}
         onSubmit={(event) => {
           event.preventDefault()
-          if (busy) return
+          if (busy || submitDisabled) return
           setLastAction(register)
           if (sample) return onSubmit('', '', register)
           const fields = new FormData(event.currentTarget)
@@ -112,7 +113,7 @@ function Credentials({ onSubmit, busy, error, sample, alternatives }: LoginProps
           {register && <small id={hint + '-password'}>{t('passwordHint')}</small>}
         </div>
         {error && (alternatives || lastAction === register) && <p role="alert">{error}</p>}
-        <button className="wp-action" disabled={busy}>
+        <button className="wp-action" disabled={busy || submitDisabled}>
           {t(busy ? 'wait' : register ? 'register' : 'signIn')} <ArrowRight size={19} />
         </button>
       </form>

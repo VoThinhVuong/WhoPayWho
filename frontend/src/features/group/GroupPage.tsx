@@ -139,7 +139,7 @@ export default function GroupPage() {
                         aria-label={row.title}
                         type="checkbox"
                         checked={row.isAccountedFor}
-                        disabled={accounting.isPending}
+                        disabled={accounting.isPending || !accounting.allowed}
                         onChange={() => accounting.change(row)}
                       />
                     </label>

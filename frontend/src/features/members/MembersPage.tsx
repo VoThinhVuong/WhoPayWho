@@ -7,7 +7,9 @@ import { useTranslation } from 'react-i18next'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { call, groupApi } from '@/shared/api'
+import { call, groupApi, isUncertainWrite } from '@/shared/api'
+import { usePrivateReadsAllowed, useServerActionsAllowed } from '@/shared/connection'
+import { useUpdateBlocker } from '@/app/pwa/updateBlockers'
 import type { components } from '@/shared/contracts'
 import { errorMessage } from '@/shared/i18n'
 import { refreshGroups, useAccount, useBalances, useGroup, useMembers } from '@/shared/queries'
@@ -30,6 +32,8 @@ function AddMembers({
 }) {
   const { t } = useTranslation('groups')
   const editor = useMemberNames(members.map((m) => m.name))
+  const allowed = useServerActionsAllowed()
+  useUpdateBlocker(true)
   const add = useMutation({
     mutationFn: groupApi(groupId).addMembers,
     onSuccess: async () => {
@@ -46,6 +50,7 @@ function AddMembers({
       <form
         onSubmit={(e) => {
           e.preventDefault()
+          if (!allowed || !navigator.onLine || add.isPending || isUncertainWrite(add.error)) return
           const names = editor.validate()
           if (names) add.mutate(names)
         }}
@@ -57,6 +62,8 @@ function AddMembers({
             type="submit"
             busy={add.isPending}
             disabled={
+              !allowed ||
+              isUncertainWrite(add.error) ||
               editor.capacity === 0 ||
               editor.remaining < 0
             }
@@ -72,6 +79,8 @@ function AddMembers({
 const renameSchema = z.object({ name: z.string().trim().min(1) })
 function Rename({ groupId, member, close }: MemberAction) {
   const { t } = useTranslation('groups')
+  const allowed = useServerActionsAllowed()
+  useUpdateBlocker(true)
   const {
     register,
     handleSubmit,
@@ -92,7 +101,13 @@ function Rename({ groupId, member, close }: MemberAction) {
   })
   return (
     <Sheet open title={t('rename')} onClose={close} busy={rename.isPending}>
-      <form className="gm-form" onSubmit={handleSubmit(({ name }) => rename.mutate(name))}>
+      <form
+        className="gm-form"
+        onSubmit={handleSubmit(({ name }) => {
+          if (allowed && navigator.onLine && !rename.isPending && !isUncertainWrite(rename.error))
+            rename.mutate(name)
+        })}
+      >
         <label>
           {t('displayName')}
           <input
@@ -104,7 +119,11 @@ function Rename({ groupId, member, close }: MemberAction) {
         <p>{t('renameHint')}</p>
         {errors.name && <p role="alert">{t('required')}</p>}
         {rename.error && <p role="alert">{errorMessage(rename.error)}</p>}
-        <Button type="submit" busy={rename.isPending}>
+        <Button
+          type="submit"
+          busy={rename.isPending}
+          disabled={!allowed || isUncertainWrite(rename.error)}
+        >
           {t('save')}
         </Button>
       </form>
@@ -114,6 +133,8 @@ function Rename({ groupId, member, close }: MemberAction) {
 
 function Remove({ groupId, member, close }: MemberAction) {
   const { t } = useTranslation('groups')
+  const allowed = useServerActionsAllowed()
+  useUpdateBlocker(true)
   const remove = useMutation({
     mutationFn: () => groupApi(groupId).removeMember(member.id),
     onSuccess: async () => {
@@ -134,7 +155,15 @@ function Remove({ groupId, member, close }: MemberAction) {
       <div className="gm-form">
         <p>{t('removeHint')}</p>
         {remove.error && <p role="alert">{errorMessage(remove.error)}</p>}
-        <Button variant="danger" busy={remove.isPending} onClick={() => remove.mutate()}>
+        <Button
+          variant="danger"
+          busy={remove.isPending}
+          disabled={!allowed || isUncertainWrite(remove.error)}
+          onClick={() => {
+            if (allowed && navigator.onLine && !remove.isPending && !isUncertainWrite(remove.error))
+              remove.mutate()
+          }}
+        >
           {t('remove')}
         </Button>
       </div>
@@ -156,9 +185,11 @@ function Members({ groupId }: { groupId: string }) {
   const members = useMembers(groupId)
   const balances = useBalances(groupId)
   const creator = group.data?.isCreator
+  const reads = usePrivateReadsAllowed()
+  const allowed = useServerActionsAllowed()
   const claims = useQuery({
     queryKey: ['groups', account?.id, groupId, 'claims'],
-    enabled: !!account && !!creator,
+    enabled: reads && !!account && !!creator,
     queryFn: ({ signal }) =>
       call<Claim[]>('/groups/' + encodeURIComponent(groupId) + '/claims', 'GET', undefined, signal),
   })
@@ -166,7 +197,7 @@ function Members({ groupId }: { groupId: string }) {
     <PageHeader title={t('members')} back={'/g/' + groupId}>
       <Button
         disabled={
-          (members.data !== undefined && members.data.length >= groupMemberLimit)
+          !allowed || (members.data !== undefined && members.data.length >= groupMemberLimit)
         }
         onClick={() => setParams({ add: '1' }, { replace: true })}
       >
@@ -176,7 +207,7 @@ function Members({ groupId }: { groupId: string }) {
     </PageHeader>
   )
   const error = group.error || members.error || balances.error || (creator && claims.error)
-  if (error)
+  if (error && (!group.data || !members.data || !balances.data || (creator && !claims.data)))
     return (
       <>
         <PageHeader title={t('members')} back="/" />

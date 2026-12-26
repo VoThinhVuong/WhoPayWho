@@ -7,6 +7,8 @@ import { call } from '@/shared/api'
 import { errorMessage } from '@/shared/i18n'
 import { refreshGroups } from '@/shared/queries'
 import { Button } from '@/shared/ui'
+import { useServerActionsAllowed } from '@/shared/connection'
+import { useUpdateBlocker } from '@/app/pwa/updateBlockers'
 
 export default function Invitation({
   path,
@@ -22,9 +24,11 @@ export default function Invitation({
   // The one-time secret lives only in this component, never the query or mutation cache.
   const [link, setLink] = useState<{ url: string; expiresAt: string }>()
   const [copyFailed, setCopyFailed] = useState(false)
+  const allowed = useServerActionsAllowed()
+  useUpdateBlocker(!!link || busy)
 
   async function change(revoke: boolean) {
-    if (busy) return
+    if (busy || !allowed || !navigator.onLine) return
     setBusy(true)
     setCopyFailed(false)
     try {
@@ -56,11 +60,11 @@ export default function Invitation({
   }
   return (
     <>
-      <Button disabled={busy} onClick={() => void change(false)}>
+      <Button disabled={busy || !allowed} onClick={() => void change(false)}>
         {t(active ? 'replace' : 'invite')}
       </Button>
       {active && (
-        <Button variant="secondary" disabled={busy} onClick={() => void change(true)}>
+        <Button variant="secondary" disabled={busy || !allowed} onClick={() => void change(true)}>
           {t('revoke')}
         </Button>
       )}
@@ -98,7 +102,12 @@ export default function Invitation({
               <Button variant="secondary" onClick={() => setLink(undefined)}>
                 {t('hide')}
               </Button>
-              <Button variant="ghost" busy={busy} onClick={() => void change(true)}>
+              <Button
+                variant="ghost"
+                busy={busy}
+                disabled={!allowed}
+                onClick={() => void change(true)}
+              >
                 {t('revoke')}
               </Button>
             </div>

@@ -8,7 +8,9 @@ import { LockKeyhole, Trash2 } from 'lucide-react'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
-import { ApiError, groupApi } from '@/shared/api'
+import { ApiError, groupApi, isUncertainWrite } from '@/shared/api'
+import { useConnection, useServerActionsAllowed } from '@/shared/connection'
+import { useUpdateBlocker } from '@/app/pwa/updateBlockers'
 import { errorMessage } from '@/shared/i18n'
 import { evictGroup, refreshGroups, useGroup } from '@/shared/queries'
 import { Button, PageHeader, Skeleton } from '@/shared/ui'
@@ -33,18 +35,23 @@ function Details({
   const {
     register,
     handleSubmit,
+    reset,
     formState: { errors, isDirty },
   } = useForm<z.infer<typeof editSchema>>({
     resolver: zodResolver(editSchema),
-    defaultValues: { name, currency: currency === 'USD' ? 'USD' : 'VND' },
+    values: { name, currency: currency === 'USD' ? 'USD' : 'VND' },
+    resetOptions: { keepDirtyValues: true },
   })
+  const allowed = useServerActionsAllowed()
+  useUpdateBlocker(isDirty)
   const save = useMutation({
     mutationFn: (form: z.infer<typeof editSchema>) =>
       groupApi(id).update({
         name: form.name,
         ...(!locked && { currency: form.currency }),
       }),
-    onSuccess: async () => {
+    onSuccess: async (group) => {
+      reset({ name: group.name, currency: group.currency === 'USD' ? 'USD' : 'VND' })
       await refreshGroups()
       toast.success(t('saved'))
     },
@@ -54,7 +61,14 @@ function Details({
   })
 
   return (
-    <form className="grid gap-4" noValidate onSubmit={handleSubmit((form) => save.mutate(form))}>
+    <form
+      className="grid gap-4"
+      noValidate
+      onSubmit={handleSubmit((form) => {
+        if (allowed && navigator.onLine && !save.isPending && !isUncertainWrite(save.error))
+          save.mutate(form)
+      })}
+    >
       <label className="grid gap-1 font-bold">
         {t('name')}
         <input
@@ -83,7 +97,11 @@ function Details({
         {t(locked ? 'locked' : 'unlocked')}
       </p>
       {save.isError && <p role="alert">{errorMessage(save.error)}</p>}
-      <Button type="submit" busy={save.isPending} disabled={!isDirty}>
+      <Button
+        type="submit"
+        busy={save.isPending}
+        disabled={!allowed || !isDirty || isUncertainWrite(save.error)}
+      >
         {t('common:save')}
       </Button>
     </form>
@@ -95,6 +113,10 @@ function DeleteGroup({ id }: { id: string }) {
   const { t } = useTranslation('settings')
   const [open, setOpen] = useState(false)
   const [confirmation, setConfirmation] = useState('')
+  const allowed = useServerActionsAllowed()
+  const revision = useConnection()?.revision
+  const [reviewRevision, setReviewRevision] = useState(revision)
+  useUpdateBlocker(open)
   // Explicitly review on each opening. Background refreshes must never silently
   // replace a version or carry a typed name into a new confirmation.
   const preview = useMutation({ mutationFn: () => groupApi(id).deletionPreview() })
@@ -112,8 +134,13 @@ function DeleteGroup({ id }: { id: string }) {
     },
   })
   const review = preview.data
-  const stale = remove.error instanceof ApiError && remove.error.status === 409
+  const stale =
+    revision !== reviewRevision ||
+    isUncertainWrite(remove.error) ||
+    (remove.error instanceof ApiError && remove.error.status === 409)
   function begin() {
+    if (!allowed || !navigator.onLine) return
+    setReviewRevision(revision)
     setConfirmation('')
     remove.reset()
     setOpen(true)
@@ -123,7 +150,7 @@ function DeleteGroup({ id }: { id: string }) {
     <section className="mt-7 grid gap-3 border-t-2 pt-5">
       <h2>{t('delete')}</h2>
       <p>{t('irreversible')}</p>
-      <Button variant="danger" onClick={begin}>
+      <Button variant="danger" disabled={!allowed} onClick={begin}>
         <Trash2 size={18} aria-hidden />
         {t('delete')}
       </Button>
@@ -169,14 +196,25 @@ function DeleteGroup({ id }: { id: string }) {
               {t('common:cancel')}
             </Button>
             {stale || preview.isError ? (
-              <Button onClick={begin}>{t('refresh')}</Button>
+              <Button disabled={!allowed} onClick={begin}>
+                {t('refresh')}
+              </Button>
             ) : (
               review && (
                 <Button
                   variant="danger"
-                  disabled={confirmation !== review.name}
+                  disabled={!allowed || confirmation !== review.name || preview.isPending}
                   busy={remove.isPending}
-                  onClick={() => remove.mutate(review.reviewVersion)}
+                  onClick={() => {
+                    if (
+                      allowed &&
+                      navigator.onLine &&
+                      !stale &&
+                      !remove.isPending &&
+                      !preview.isPending
+                    )
+                      remove.mutate(review.reviewVersion)
+                  }}
                 >
                   {t('delete')}
                 </Button>
@@ -204,7 +242,7 @@ export default function GroupSettings() {
         ) : (
           <Details
             id={groupId}
-            key={JSON.stringify([group.name, group.currency, group.currencyLocked])}
+            key={groupId}
             name={group.name}
             currency={group.currency}
             locked={group.currencyLocked}

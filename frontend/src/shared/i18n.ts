@@ -3,6 +3,8 @@ import { initReactI18next } from 'react-i18next'
 import { en as enGroups, vi as viGroups } from './groupsTranslations'
 import { en, vi } from './accountTranslations'
 import { en as enSettings, vi as viSettings } from './settingsTranslations'
+import { enPwa, viPwa } from '@/app/pwa/pwaTranslations'
+import { ApiError, isUncertainWrite, NetworkError } from './api'
 
 const preference = 'whopaywho.language'
 export function preferredLanguage() {
@@ -14,8 +16,8 @@ export function preferredLanguage() {
 }
 
 export const resources = {
-  en: { ...en, groups: enGroups, settings: enSettings },
-  vi: { ...vi, groups: viGroups, settings: viSettings },
+  en: { ...en, groups: enGroups, settings: enSettings, pwa: enPwa },
+  vi: { ...vi, groups: viGroups, settings: viSettings, pwa: viPwa },
 }
 
 const initial = preferredLanguage()
@@ -40,6 +42,11 @@ export default i18n
 
 // Only show messages keyed by a known code, never raw server or network text.
 export function errorMessage(error: unknown): string {
+  if (
+    (error instanceof NetworkError || (error instanceof ApiError && error.write)) &&
+    isUncertainWrite(error)
+  )
+    return i18n.t('errors.uncertain', { ns: 'common' })
   const { code, status } = (error ?? {}) as { code?: string; status?: number }
   if (code && Object.hasOwn(en.common.errors, code))
     return i18n.t('errors.' + code, { ns: 'common' })
@@ -54,7 +61,7 @@ export function errorMessage(error: unknown): string {
             ? 'conflict'
             : status === 429
               ? 'rate'
-              : error instanceof TypeError
+              : error instanceof TypeError || error instanceof NetworkError
                 ? 'network'
                 : 'unknown'
   return i18n.t('errors.' + fallback, { ns: 'common' })

@@ -1,0 +1,49 @@
+body {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+.pwa-banner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 8px clamp(12px, 4vw, 48px);
+  background: #e2d7ff;
+  color: #29183e;
+  font:
+    600 0.95rem/1.5 'DM Sans Variable',
+    sans-serif;
+}
+
+.pwa-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pwa-banner button,
+.pwa-help button {
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  background: #692ece;
+  color: white;
+  font-weight: 700;
+}
+
+.pwa-actions button:disabled {
+  opacity: 0.7;
+}
+
+.pwa-status:empty {
+  display: none;
+}
+
+.pwa-help summary {
+  width: fit-content;
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  font-weight: 700;
+}

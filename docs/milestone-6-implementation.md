@@ -1,6 +1,6 @@
 # Milestone 6 — Balance explanations
 
-Planning document. Start after [settlements](milestone-5-implementation.md) are verified and the user approves this milestone.
+Balance explanations extend [settlements](milestone-5-implementation.md). The implementation lessons cover [consistent reads](../lessons/06-1-consistent-reads.md), [the timeline](../lessons/06-2-reading-balances.md), [saved event details](../lessons/06-3-frozen-details.md) and [browser verification](../lessons/06-4-breakdown-verification.md).
 
 ## Outcome and navigation
 

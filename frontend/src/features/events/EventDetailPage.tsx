@@ -51,7 +51,7 @@ export default function EventDetailPage() {
   )
   const breakdownUrl =
     revision && mode && memberId ? currentBreakdownPath(groupId, mode, memberId) : undefined
-  const back = breakdownUrl ?? groupUrl
+  const back = context?.evidenceOrigin ?? breakdownUrl ?? groupUrl
   const detail = useGroup(groupId)
   const people = useMembers(groupId)
   const saved = useEvent(groupId, eventId)
@@ -94,7 +94,7 @@ export default function EventDetailPage() {
     return (
       <>
         <p role="alert">{t('eventBreakdown:stale')}</p>
-        <Link className="gp-btn gp-secondary" to={breakdownUrl} replace>
+        <Link className="gp-btn gp-secondary" to={back} replace>
           {t('eventBreakdown:refresh')}
         </Link>
       </>

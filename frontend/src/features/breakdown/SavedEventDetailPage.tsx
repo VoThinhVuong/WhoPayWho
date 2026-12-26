@@ -1,6 +1,7 @@
 ﻿import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import LanguageSwitcher from '@/shared/LanguageSwitcher'
+import { useRetryPrivateRead } from '@/shared/connection'
 import { useLatestSettlement } from '@/shared/queries'
 import { Button, PageHeader, Skeleton } from '@/shared/ui'
 import { EventDetailContent } from '../events/components/EventDetailContent'
@@ -13,9 +14,10 @@ export default function SavedEventDetailPage() {
   const { state } = useLocation()
   const navigate = useNavigate()
   const { t, i18n } = useTranslation('eventBreakdown')
+  const retryRead = useRetryPrivateRead()
   const valid = isRouteId(groupId) && isRouteId(memberId) && isRouteId(eventId)
   const latest = useLatestSettlement(groupId, valid)
-  const overview = savedBreakdownPath(groupId, memberId)
+  const overview = state?.evidenceOrigin ?? savedBreakdownPath(groupId, memberId)
   const snapshot = latest.data
 
   if (!valid) return <p role="alert">{t('missingEvent')}</p>
@@ -26,7 +28,7 @@ export default function SavedEventDetailPage() {
         <Link className="gp-btn gp-secondary" to={overview}>
           {t('shell:back')}
         </Link>
-        <Button variant="ghost" onClick={() => void latest.refetch()}>
+        <Button variant="ghost" onClick={() => retryRead(latest.refetch)}>
           {t('shell:retry')}
         </Button>
       </>

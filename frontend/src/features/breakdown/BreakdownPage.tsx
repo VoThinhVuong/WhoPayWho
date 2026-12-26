@@ -21,6 +21,7 @@ import {
   Skeleton,
 } from '@/shared/ui'
 import '../settlements/settlementTranslations'
+import { PaymentEvidence, type PaymentEvidenceContext } from '../settlements/PaymentEvidence'
 import './breakdownTranslations'
 import './breakdown.css'
 import {
@@ -89,6 +90,8 @@ function Details({
   currency,
   viewer,
   rowLink,
+  evidence,
+  saved,
 }: {
   explanation: Schema['ExplanationResponse']
   members: Member[]
@@ -96,8 +99,10 @@ function Details({
   currency: string
   viewer: Group['myMembershipId']
   rowLink: (eventId: string) => { to: string; state: object } | undefined
+  evidence: Pick<PaymentEvidenceContext, 'source' | 'events' | 'eventLink'>
+  saved?: boolean
 }) {
-  const { t, i18n } = useTranslation(['breakdown', 'settlements'])
+  const { t, i18n } = useTranslation(['breakdown', 'settlements', 'paymentEvidence'])
   const { key } = useLocation()
   useBreakdownScrollRestore(true)
   const { member, balance, events, transfers } = explanation
@@ -106,6 +111,7 @@ function Details({
   const namedLabel = Number(balance) < 0 ? 'owe' : Number(balance) > 0 ? 'owed' : 'zero'
   const names = new Map(members.map(({ id, name }) => [String(id), name]))
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeZone: 'UTC' })
+  const evidenceContext = { ...evidence, currency, viewer, members }
   return (
     <div className="bd-layout">
       <section className="bd-member">
@@ -117,7 +123,7 @@ function Details({
           <h3>{t('settlements:transfers')}</h3>
           {transfers.length ? (
             <ul className="bd-list">
-              {transfers.map(({ transfer, note }) => {
+              {transfers.map(({ transfer, note, transferId }) => {
                 const { fromId, toId, amount } = transfer
                 const outgoing = String(fromId) === String(member.id)
                 const other = outgoing ? toId : fromId
@@ -132,7 +138,14 @@ function Details({
                       </span>
                       <Money amount={amount} currency={currency} />
                     </div>
-                    {mode === 'Simplified' && note && (
+                    {transferId != null && (
+                      <PaymentEvidence
+                        key={key}
+                        context={evidenceContext}
+                        transferId={transferId}
+                      />
+                    )}
+                    {mode === 'Simplified' && note && !evidence.source.evidence && (
                       <small>
                         {t(own ? redirect : `${redirect}Named`, { member: member.name })}
                       </small>
@@ -144,6 +157,8 @@ function Details({
           ) : (
             <p>{t('settlements:emptyTransfers')}</p>
           )}
+          <PaymentEvidence key={key} context={evidenceContext} memberId={member.id} />
+          {saved && !evidence.source.evidence && <p>{t('paymentEvidence:unavailable')}</p>}
         </section>
       </section>
       <section className="bd-card">
@@ -239,7 +254,7 @@ function Current({
   memberId: string
 }) {
   const { t } = useTranslation(['breakdown', 'settlements', 'shell'])
-  const { state } = useLocation()
+  const { state, pathname } = useLocation()
   const navigate = useNavigate()
   const preview = useSettlement(groupId, mode)
   const explanation = useCurrentExplanation(groupId, mode, memberId)
@@ -302,6 +317,23 @@ function Current({
           mode={mode}
           currency={current.currency}
           viewer={group.myMembershipId}
+          evidence={{
+            source: explanation.data,
+            events: current.includedEvents,
+            eventLink: (eventId, contextMemberId) => ({
+              to: `/g/${groupId}/events/${eventId}`,
+              state: {
+                eventBreakdown: {
+                  groupId,
+                  eventId,
+                  groupRevision: current.groupRevision,
+                  memberId: contextMemberId,
+                  mode,
+                  evidenceOrigin: pathname,
+                },
+              },
+            }),
+          }}
           rowLink={(eventId) => ({
             to: `/g/${groupId}/events/${eventId}`,
             state: {
@@ -322,7 +354,7 @@ function Current({
 
 function Latest({ group, groupId, memberId }: { group: Group; groupId: string; memberId: string }) {
   const { t, i18n } = useTranslation(['breakdown', 'settlements'])
-  const { state } = useLocation()
+  const { state, pathname } = useLocation()
   const navigate = useNavigate()
   const latest = useLatestSettlement(groupId)
   const snapshot = latest.data
@@ -387,6 +419,15 @@ function Latest({ group, groupId, memberId }: { group: Group; groupId: string; m
           mode={mode}
           currency={snapshot.preview.currency}
           viewer={group.myMembershipId}
+          saved
+          evidence={{
+            source: snapshot,
+            events: snapshot.events,
+            eventLink: (eventId, contextMemberId) => ({
+              to: `${savedBreakdownPath(groupId, contextMemberId)}/events/${eventId}`,
+              state: { snapshot: identity, fromOverview: true, evidenceOrigin: pathname },
+            }),
+          }}
           rowLink={(eventId) =>
             selected.events.has(eventId)
               ? {

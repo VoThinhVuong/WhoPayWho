@@ -1,0 +1,24 @@
+.payment-evidence {
+  flex-basis: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.payment-evidence > summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  font-weight: 750;
+}
+.payment-evidence .payment-portions > li {
+  display: block;
+  padding: 0.65rem;
+  border-inline-start: var(--border);
+}
+.payment-evidence .payment-obligations {
+  display: grid;
+  gap: 0.35rem;
+}
+.payment-evidence .payment-obligations small {
+  display: block;
+  color: var(--muted);
+}

@@ -25,6 +25,7 @@ import {
 import { Button, EmptyState, Money, PageHeader, Skeleton } from '@/shared/ui'
 import { currentBreakdownPath, savedBreakdownPath, snapshotIdentity } from '../breakdown/model'
 import { rememberBreakdownOrigin, useBreakdownScrollRestore } from '../breakdown/navigation'
+import { PaymentEvidence, type PaymentEvidenceSource } from './PaymentEvidence'
 import '../breakdown/breakdownTranslations'
 import './settlementTranslations'
 import './settlements.css'
@@ -50,17 +51,24 @@ function Result({
   manage,
   includedEventsOpen,
   onIncludedEventsToggle,
+  evidenceSource,
 }: {
   preview: View
   members: Schema['Member'][]
   events: EventSummary[]
   viewer: Group['myMembershipId']
-  breakdown: { groupId: string; mode: Mode; snapshot?: ReturnType<typeof snapshotIdentity> }
+  breakdown: {
+    groupId: string
+    mode: Mode
+    snapshot?: ReturnType<typeof snapshotIdentity>
+    groupRevision?: string
+  }
   manage?: { path: string; currentPath: string }
   includedEventsOpen?: boolean
   onIncludedEventsToggle?: (open: boolean) => void
+  evidenceSource: PaymentEvidenceSource
 }) {
-  const { t, i18n } = useTranslation(['settlements', 'breakdown'])
+  const { t, i18n } = useTranslation(['settlements', 'breakdown', 'paymentEvidence'])
   const { key, pathname } = useLocation()
   useBreakdownScrollRestore(true)
   const memberPath = (id: number | string) =>
@@ -87,6 +95,32 @@ function Result({
     return String(id) === String(viewer) ? t('ownName', { name: label }) : label
   }
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeZone: 'UTC' })
+  const evidenceContext = {
+    source: evidenceSource,
+    currency: preview.currency,
+    viewer,
+    members,
+    events,
+    eventLink: (eventId: string, memberId: string) =>
+      breakdown.snapshot
+        ? {
+            to: `${savedBreakdownPath(breakdown.groupId, memberId)}/events/${eventId}`,
+            state: { snapshot: breakdown.snapshot, fromOverview: true, evidenceOrigin: pathname },
+          }
+        : {
+            to: `/g/${breakdown.groupId}/events/${eventId}`,
+            state: {
+              eventBreakdown: {
+                groupId: breakdown.groupId,
+                eventId,
+                groupRevision: breakdown.groupRevision,
+                memberId,
+                mode: breakdown.mode,
+                evidenceOrigin: pathname,
+              },
+            },
+          },
+  }
   return (
     <>
       <div className="st-layout">
@@ -94,7 +128,7 @@ function Result({
           <h2>{t('transfers')}</h2>
           {preview.transfers.length ? (
             <ol>
-              {preview.transfers.map(({ fromId, toId, amount }) => (
+              {preview.transfers.map(({ fromId, toId, amount }, index) => (
                 <li key={`${fromId}:${toId}`}>
                   <span>
                     <Trans
@@ -104,11 +138,16 @@ function Result({
                     />
                   </span>
                   <Money amount={amount} currency={preview.currency} />
+                  <PaymentEvidence key={key} context={evidenceContext} transferId={index + 1} />
                 </li>
               ))}
             </ol>
           ) : (
             <EmptyState>{t(events.length ? 'emptyTransfers' : 'emptyCurrent')}</EmptyState>
+          )}
+          <PaymentEvidence key={key} context={evidenceContext} />
+          {breakdown.snapshot && !evidenceSource.evidence && (
+            <p>{t('paymentEvidence:unavailable')}</p>
           )}
           {preview.mode === 'Direct' && preview.note && <p>{t('directNote')}</p>}
           <Link
@@ -240,6 +279,7 @@ function SavedResult({
       </p>
       <Result
         preview={preview}
+        evidenceSource={snapshot}
         breakdown={{ groupId, mode: currentMode, snapshot: snapshotIdentity(snapshot) }}
         viewer={viewer}
         members={snapshot.explanations.map((explanation) => explanation.member)}
@@ -405,8 +445,9 @@ function ReviewFlow({
           ) : data ? (
             <>
               <Result
+                evidenceSource={data}
                 preview={data}
-                breakdown={{ groupId, mode }}
+                breakdown={{ groupId, mode, groupRevision: data.groupRevision }}
                 members={data.members}
                 events={data.includedEvents}
                 viewer={group.myMembershipId}

@@ -10,8 +10,8 @@ const labels = {
   Simplified: ['Simplified', 'Rút gọn'],
   Direct: ['Direct', 'Trực tiếp'],
   simplifiedHelp: [
-    'Matches the largest outstanding balances across the group. This can change who pays whom and often reduces the number of transfers.',
-    'Ghép các số dư còn lại lớn nhất trong nhóm. Cách này có thể đổi người trả, người nhận và thường giảm số lần chuyển tiền.',
+    'Uses the fewest transfers possible to settle the group’s balances. The suggested recipients may change.',
+    'Dùng ít lượt chuyển tiền nhất để tất toán số dư của nhóm. Người nhận đề xuất có thể thay đổi.',
   ],
   directHelp: [
     'Matches people within each event, then offsets transfers in opposite directions between each pair.',

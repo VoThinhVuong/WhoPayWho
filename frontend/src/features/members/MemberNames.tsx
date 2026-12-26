@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { ApiError } from '@/shared/api'
 import './members.css'
 
+export const groupMemberLimit = 20
+
 export const splitNames = (text: string) =>
   text
     .split(/[,\r\n]+/)
@@ -30,6 +32,8 @@ export function useMemberNames(existing: string[], optional = false) {
   const [rejected, setRejected] = useState<number[]>([])
   const rootId = useId()
   const conflicts = [...duplicateIndices(chips, existing), ...rejected]
+  const capacity = Math.max(0, groupMemberLimit - existing.length)
+  const remaining = capacity - chips.filter((name) => name.trim()).length - splitNames(draft).length
 
   function update(next: string[], pending = '') {
     setChips(next)
@@ -65,6 +69,7 @@ export function useMemberNames(existing: string[], optional = false) {
       focusConflict(conflicts[0])
       return
     }
+    if (names.length > capacity) return
     return names
   }
 
@@ -74,17 +79,36 @@ export function useMemberNames(existing: string[], optional = false) {
       focusConflict(error.indices[0])
     }
   }
-  return { rootId, chips, draft, conflicts, required, optional, update, commit, validate, reject }
+  return {
+    rootId,
+    chips,
+    draft,
+    conflicts,
+    required,
+    optional,
+    capacity,
+    remaining,
+    update,
+    commit,
+    validate,
+    reject,
+  }
 }
 
 export function MemberNames({ editor }: { editor: ReturnType<typeof useMemberNames> }) {
   const { t } = useTranslation('groups')
   const id = useId()
-  const { chips, conflicts, draft, update, commit, optional, required } = editor
+  const { chips, conflicts, draft, update, commit, optional, required, capacity, remaining } =
+    editor
   return (
     <div id={editor.rootId} className="gm-editor">
       <label htmlFor={id}>{t(optional ? 'optional' : 'names')}</label>
       <small id={id + '-hint'}>{t('hint')}</small>
+      <p id={id + '-capacity'} aria-live="polite">
+        {remaining < 0
+          ? t('overCapacity', { count: -remaining })
+          : t('places', { count: remaining })}
+      </p>
       <div className="gm-chips">
         {chips.map((name, index) => (
           <div key={index} className="gm-chip" data-invalid={conflicts.includes(index)}>
@@ -129,7 +153,8 @@ export function MemberNames({ editor }: { editor: ReturnType<typeof useMemberNam
         value={draft}
         autoComplete="off"
         className="gm-input"
-        aria-describedby={id + '-hint'}
+        disabled={capacity === 0}
+        aria-describedby={id + '-hint ' + id + '-capacity'}
         aria-invalid={required}
         onChange={(e) => update(chips, e.target.value)}
         onPaste={(e) => {

@@ -12,7 +12,7 @@ import type { components } from '@/shared/contracts'
 import { errorMessage } from '@/shared/i18n'
 import { refreshGroups, useAccount, useBalances, useGroup, useMembers } from '@/shared/queries'
 import { Avatar, Button, EmptyState, Money, PageHeader, Skeleton } from '@/shared/ui'
-import { MemberNames, useMemberNames } from './MemberNames'
+import { groupMemberLimit, MemberNames, useMemberNames } from './MemberNames'
 import Invitation from './Invitation'
 
 type Member = components['schemas']['MemberResponse']
@@ -53,7 +53,14 @@ function AddMembers({
         <fieldset className="gm-form" disabled={add.isPending}>
           <MemberNames editor={editor} />
           {add.error && !editor.conflicts.length && <p role="alert">{errorMessage(add.error)}</p>}
-          <Button type="submit" busy={add.isPending}>
+          <Button
+            type="submit"
+            busy={add.isPending}
+            disabled={
+              editor.capacity === 0 ||
+              editor.remaining < 0
+            }
+          >
             {t('add')}
           </Button>
         </fieldset>
@@ -157,7 +164,12 @@ function Members({ groupId }: { groupId: string }) {
   })
   const header = (
     <PageHeader title={t('members')} back={'/g/' + groupId}>
-      <Button onClick={() => setParams({ add: '1' }, { replace: true })}>
+      <Button
+        disabled={
+          (members.data !== undefined && members.data.length >= groupMemberLimit)
+        }
+        onClick={() => setParams({ add: '1' }, { replace: true })}
+      >
         <Plus size={18} aria-hidden />
         {t('add')}
       </Button>
@@ -185,6 +197,7 @@ function Members({ groupId }: { groupId: string }) {
     <>
       {header}
       <h2 className="gm-title">{name}</h2>
+      {members.data.length >= groupMemberLimit && <p>{t('places', { count: 0 })}</p>}
       <ul className="gm-list">
         {members.data.map((member) => {
           const balance = byMember.get(member.id)

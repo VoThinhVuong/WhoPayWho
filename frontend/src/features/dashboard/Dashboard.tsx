@@ -69,7 +69,7 @@ function CreateGroup({ creator, close }: { creator: string; close: () => void })
           </label>
           <MemberNames editor={editor} />
           {!!error && !editor.conflicts.length && <p role="alert">{errorMessage(error)}</p>}
-          <Button busy={isSubmitting} type="submit">
+          <Button busy={isSubmitting} type="submit" disabled={editor.remaining < 0}>
             {t('create')}
           </Button>
         </fieldset>

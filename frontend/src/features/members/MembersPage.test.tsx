@@ -11,9 +11,10 @@ afterEach(() => {
   queryClient.clear()
 })
 
-function renderMembers(creator: boolean, path = '/g/4/members') {
+function renderMembers(creator: boolean, path = '/g/4/members', lastPlaceTaken = false) {
   setSession({ id: 9, name: 'Robert', kind: 'Guest' })
   let active = false
+  let full = false
   const fetch = vi.fn(async (url: string, options: RequestInit) => {
     if (url === '/api/auth/csrf') return Response.json({ token: 'csrf' })
     if (url === '/groups/4')
@@ -22,6 +23,10 @@ function renderMembers(creator: boolean, path = '/g/4/members') {
       return Response.json([
         { id: 1, name: 'Bob', isCreator: creator, canRename: true },
         { id: 2, name: 'Chi', isPlaceholder: true, canRename: creator, canRemove: creator },
+        ...Array.from({ length: lastPlaceTaken ? (full ? 18 : 17) : 0 }, (_, index) => ({
+          id: index + 3,
+          name: 'Member ' + (index + 3),
+        })),
       ])
     if (url === '/groups/4/balances')
       return Response.json([
@@ -37,7 +42,11 @@ function renderMembers(creator: boolean, path = '/g/4/members') {
       active = false
       return new Response(null, { status: 204 })
     }
-    if (url === '/groups/4/members/batch') return Response.json([])
+    if (url === '/groups/4/members/batch') {
+      if (!lastPlaceTaken) return Response.json([])
+      full = true
+      return Response.json({ code: 'group_member_limit' }, { status: 409 })
+    }
     throw new Error('Unexpected request')
   })
   vi.stubGlobal('fetch', fetch)
@@ -65,6 +74,29 @@ it('offers personal QR links to creators without storing secrets in query data',
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Revoke' }))
   await waitFor(() => expect(screen.queryByLabelText('Private link')).toBeNull())
   expect(await screen.findByRole('button', { name: 'Invite' })).toBeVisible()
+})
+
+it('refreshes capacity after a competing batch and preserves the rejected names', async () => {
+  const user = userEvent.setup()
+  renderMembers(true, '/g/4/members?add=1', true)
+  const dialog = within(await screen.findByRole('dialog'))
+  const names = dialog.getByLabelText('Member names')
+  const submit = dialog.getByRole('button', { name: 'Add members' })
+  expect(dialog.getByText('1 place left')).toBeVisible()
+  await user.type(names, 'Lan, An')
+  expect(dialog.getByText('Remove 1 name to fit the group.')).toBeVisible()
+  expect(submit).toBeDisabled()
+  await user.clear(names)
+  expect(submit).toBeEnabled()
+  await user.click(submit)
+  expect(await dialog.findByRole('alert')).toHaveTextContent('up to 20 members')
+  await waitFor(() => expect(names).toBeDisabled())
+  expect(dialog.getByLabelText('Name 1')).toHaveValue('Lan')
+  expect(submit).toBeDisabled()
+  await user.keyboard('{Escape}')
+  expect(screen.getByRole('button', { name: 'Add members' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Invite' })).toBeEnabled()
+  expect(screen.getAllByRole('button', { name: 'Rename' })[0]).toBeEnabled()
 })
 
 it('allows ordinary members to add names but hides invitations and other rename actions', async () => {

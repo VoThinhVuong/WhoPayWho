@@ -94,3 +94,26 @@ it('keeps the whole list editable until conflicts are resolved, then submits onc
     memberNames: ['Binh', 'Chi', 'An'],
   })
 })
+
+it('allows 19 additional nonblank names because the creator uses one place', async () => {
+  const user = userEvent.setup()
+  const post = renderDashboard()
+  await user.click(await screen.findByRole('button', { name: 'Create group' }))
+  const dialog = within(screen.getByRole('dialog'))
+  const names = Array.from({ length: 19 }, (_, index) => 'Guest ' + (index + 1))
+  await user.type(dialog.getByLabelText('Group name'), 'Beach')
+  await user.click(dialog.getByLabelText('Add people (optional)'))
+  await user.paste([...names, '  ', 'Extra'].join(','))
+  const submit = dialog.getByRole('button', { name: 'Create group' })
+  expect(submit).toBeDisabled()
+  expect(dialog.getByText('Remove 1 name to fit the group.')).toBeVisible()
+  await user.click(dialog.getByLabelText('Remove Extra from this list'))
+  expect(submit).toBeEnabled()
+  await user.click(submit)
+  expect(await screen.findByText('New group opened')).toBeVisible()
+  expect(post).toHaveBeenCalledExactlyOnceWith({
+    name: 'Beach',
+    currency: 'VND',
+    memberNames: names,
+  })
+})

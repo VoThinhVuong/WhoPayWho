@@ -7,6 +7,8 @@ export const en = {
     retry: 'Try again',
     errors: {
       duplicate_member: 'That name is already in the group. Choose another name.',
+      group_member_limit:
+        'A group can have up to 20 members. Check the available places and try again.',
       invalid_input: 'Check your entries and try again.',
       currency_locked: 'The first saved event locks the currency for this group.',
       member_protected: 'Only unused, unclaimed spots can be removed.',
@@ -96,6 +98,8 @@ export const vi: typeof en = {
     retry: 'Thử lại',
     errors: {
       duplicate_member: 'Nhóm đã có tên này. Hãy chọn tên khác.',
+      group_member_limit:
+        'Mỗi nhóm có tối đa 20 thành viên. Hãy kiểm tra số chỗ còn lại rồi thử lại.',
       invalid_input: 'Kiểm tra thông tin rồi thử lại.',
       currency_locked: 'Không thể đổi đơn vị tiền tệ sau khi lưu sự kiện đầu tiên.',
       member_protected: 'Chỉ có thể xóa thành viên chưa liên kết tài khoản và chưa có giao dịch.',

@@ -27,6 +27,92 @@ async function create(page: Page, name: string) {
   return new URL(page.url()).pathname.split('/').at(-1)!
 }
 
+test('event lifecycle across creator and member sessions', async ({ page, browser }) => {
+  const id = await create(page, 'Outing ' + Date.now())
+  const home = baseURL + '/g/' + id
+  const link = (p: Page, name: RegExp) => p.getByRole('link', { name })
+  await link(page, /3 members/).click()
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: 'Bob' })
+    .getByRole('button', { name: 'Invite', exact: true })
+    .click()
+  const url = await page.getByLabel('Private link').inputValue()
+  const bob = await browser.newPage({
+    ignoreHTTPSErrors: true,
+    viewport: { width: 360, height: 800 },
+  })
+  try {
+    await bob.goto(url)
+    await bob.getByText('Sign in or continue as guest').click()
+    await guest(bob, 'Bob')
+    await bob.getByText('Join as Bob').click()
+    await link(bob, /Add event/).click()
+    await bob.getByLabel('Event name').fill('Coffee')
+    await bob.getByLabel(/Total/).fill('100')
+    const save = bob.getByRole('button', { name: 'Save event' })
+    await expect(save).toBeEnabled()
+    await expect(bob.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 10000 })
+    await expect(bob.getByText(/^34\s*₫$/)).toHaveCount(1)
+    for (const width of [360, 1280]) {
+      await bob.setViewportSize({ width, height: 850 })
+      for (const lang of ['vi', 'en']) {
+        await bob.locator('.gp-header select').selectOption(lang)
+        await expect(bob.locator('html')).toHaveAttribute('lang', lang)
+        expect(await bob.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        )
+        await bob.screenshot({ path: 'dist/event-' + width + '-' + lang + '.png', fullPage: true })
+      }
+    }
+    await save.click()
+    await expect(bob).toHaveURL(home)
+    await link(bob, /Coffee/).click()
+    await link(bob, /^Edit$/).click()
+    await bob.getByLabel('Event name').fill('Lunch')
+    await bob.getByLabel('Split method').selectOption('Itemized')
+    await bob.getByLabel('Original subtotal', { exact: true }).fill('90')
+    await bob.getByRole('button', { name: 'Add item' }).click()
+    await bob.getByLabel('Label (optional)').fill('Tea')
+    await bob.getByLabel('Price per person').fill('30')
+    await bob.getByRole('group', { name: 'Item 1' }).getByLabel('Alice').check()
+    await bob.getByText('Advanced options').click()
+    await bob
+      .getByRole('combobox', { name: 'Chi', exact: true })
+      .selectOption({ label: 'Covered by You' })
+    await save.click()
+    await expect(bob).toHaveURL(home)
+    await page.goto(home)
+    const check = page.getByRole('checkbox', { name: 'Lunch' })
+    await check.click()
+    await expect(check).toBeChecked()
+    await bob.reload()
+    await expect(bob.getByRole('checkbox')).toHaveCount(0)
+    await link(bob, /Lunch/).click()
+    await expect(link(bob, /Duplicate/)).toBeVisible()
+    await expect(bob.getByText(/Chi is covered by You/)).toBeVisible()
+    await expect(bob.getByText(/You · Tea/)).toBeVisible()
+    await expect(bob.getByText(/Alice · Tea/)).toBeVisible()
+    await expect(link(bob, /^Edit$/)).toHaveCount(0)
+    await expect(bob.getByRole('button', { name: 'Delete' })).toHaveCount(0)
+    await link(bob, /Duplicate/).click()
+    await expect(bob.getByLabel('Price per person')).toHaveCount(2)
+    await expect(bob.getByLabel('Price per person').first()).toHaveValue(/30/)
+    await bob.getByLabel('Event name').fill('Rebate')
+    await bob.getByText('Refund', { exact: true }).click()
+    await save.click()
+    await expect(bob).toHaveURL(home)
+    await link(bob, /Rebate/).click()
+    await bob.getByRole('button', { name: 'Delete', exact: true }).click()
+    await bob.getByRole('dialog').getByRole('button', { name: 'Delete event' }).click()
+    await expect(bob).toHaveURL(home)
+    await expect(link(bob, /Lunch/)).toBeVisible()
+    await expect(link(bob, /Rebate/)).toHaveCount(0)
+  } finally {
+    await bob.close()
+  }
+})
+
 test('creator upgrades and a second browser claims a guest exactly once', async ({
   page,
   browser,

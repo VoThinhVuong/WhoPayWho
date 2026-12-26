@@ -1555,7 +1555,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ExplanationResponse"];
+                        "application/json": components["schemas"]["LiveExplanationResponse"];
                     };
                 };
                 /** @description Bad Request */
@@ -1945,6 +1945,7 @@ export interface components {
         EventDetailResponse: {
             /** Format: date */
             date: string;
+            groupRevision: string;
             /** Format: int32 */
             id: number | string;
             isAccountedFor: boolean;
@@ -2074,8 +2075,17 @@ export interface components {
             /** Format: double */
             subtotal: number | string;
         };
+        LiveExplanationResponse: {
+            /** Format: double */
+            balance: number | string;
+            events: components["schemas"]["ExplanationLine"][];
+            groupRevision: string;
+            member: components["schemas"]["Member"];
+            transfers: components["schemas"]["ExplainedTransfer"][];
+        };
         LiveSettlementResponse: {
             currency: string;
+            groupRevision: string;
             includedEventIds: (number | string)[];
             includedEvents: components["schemas"]["IncludedEventSummary"][];
             members: components["schemas"]["Member"][];

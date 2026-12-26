@@ -1,4 +1,5 @@
 using System.Data;
+using System.Globalization;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using WhoPayWho.Api.Data;
@@ -11,6 +12,8 @@ internal sealed class AllowPendingReview;
 
 internal static class GroupAccess
 {
+    internal static string Revision(GroupRow group) => group.CalculationVersion.ToString(CultureInfo.InvariantCulture);
+
     internal static Task<GroupRow?> Lock(AppDbContext db, int id, CancellationToken ct) =>
         db.Groups.FromSql($"SELECT * FROM groups WHERE id = {id} FOR UPDATE").SingleOrDefaultAsync(ct);
 

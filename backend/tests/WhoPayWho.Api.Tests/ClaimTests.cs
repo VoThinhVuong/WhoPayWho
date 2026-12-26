@@ -1,5 +1,6 @@
 ﻿using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -51,7 +52,7 @@ public class ClaimTests(PostgresFixture postgres) : IClassFixture<PostgresFixtur
             participants = new[] { new { memberId = alice.Id }, new { memberId = bob.Id } }
         })).EnsureSuccessStatusCode();
         var details = $"{path}/members/{bob.Id}/explanation";
-        var before = await creator.GetStringAsync(details);
+        var before = (await creator.GetFromJsonAsync<JsonObject>(details))!;
         var invite = await Issue(creator, $"{path}/claims/{bob.Id}");
         Assert.Equal(HttpStatusCode.BadRequest, (await claimant.PostAsJsonAsync(Pending, invite)).StatusCode);
         var token = await claimant.GetFromJsonAsync<CsrfResponse>("/api/auth/csrf");
@@ -70,7 +71,11 @@ public class ClaimTests(PostgresFixture postgres) : IClassFixture<PostgresFixtur
             new { spot.ClaimId, spot.ReviewVersion, accountId = creatorId })).StatusCode);
 
         (await claimant.PostAsJsonAsync(Confirm, new { spot.ClaimId, spot.ReviewVersion, accountId })).EnsureSuccessStatusCode();
-        Assert.Equal(before, await claimant.GetStringAsync(details));
+        var after = (await claimant.GetFromJsonAsync<JsonObject>(details))!;
+        Assert.NotEqual(before["groupRevision"]!.GetValue<string>(), after["groupRevision"]!.GetValue<string>());
+        before.Remove("groupRevision");
+        after.Remove("groupRevision");
+        Assert.True(JsonNode.DeepEquals(before, after));
         Assert.Equal(HttpStatusCode.NotFound, (await claimant.PostAsJsonAsync(Pending, invite)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await creator.PostAsync($"{path}/claims/{bob.Id}", null)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await claimant.GetAsync(path + "/claims")).StatusCode);

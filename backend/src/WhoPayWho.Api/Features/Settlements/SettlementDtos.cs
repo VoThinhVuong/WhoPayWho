@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 using WhoPayWho.Core;
 
 namespace WhoPayWho.Api.Features.Settlements;
@@ -13,7 +13,7 @@ public sealed record IncludedEventSummary(int Id, string Title, DateOnly Date, d
 
 public sealed record LiveSettlementResponse(string Mode, string Currency, int[] IncludedEventIds,
     IReadOnlyList<Transfer> Transfers, string? Note, string PreviewVersion,
-    IReadOnlyList<Member> Members, IncludedEventSummary[] IncludedEvents);
+    IReadOnlyList<Member> Members, IncludedEventSummary[] IncludedEvents, string GroupRevision);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record FinaliseRequest(string Mode, string PreviewVersion);
@@ -23,6 +23,9 @@ public sealed record ExplanationLine(int EventId, string Title, DateOnly Date, d
 
 public sealed record ExplanationResponse(Member Member, ExplanationLine[] Events, decimal Balance,
     IReadOnlyList<ExplainedTransfer> Transfers);
+
+public sealed record LiveExplanationResponse(Member Member, ExplanationLine[] Events, decimal Balance,
+    IReadOnlyList<ExplainedTransfer> Transfers, string GroupRevision);
 
 /// <summary>Complete result as reviewed, independent of subsequent changes to source events.</summary>
 public sealed record SettlementSnapshot(int SchemaVersion, DateTimeOffset SettledAt, SettlementResponse Preview,

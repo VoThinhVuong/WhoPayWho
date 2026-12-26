@@ -16,7 +16,7 @@ public sealed record EventResponse(int Id, string Title, DateOnly Date, decimal 
 
 public sealed record EventDetailResponse(int Id, string Title, DateOnly Date, decimal Total,
     SplitMethod Split, IReadOnlyList<Payment> Payments, IReadOnlyList<Participant> Participants,
-    Itemization? Itemization, bool IsAccountedFor, IReadOnlyList<EventPreviewMember> Members);
+    Itemization? Itemization, bool IsAccountedFor, IReadOnlyList<EventPreviewMember> Members, string GroupRevision);
 
 public sealed class EventValidationProblem : ProblemDetails
 {

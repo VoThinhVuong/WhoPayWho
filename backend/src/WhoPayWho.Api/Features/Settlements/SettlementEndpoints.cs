@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using WhoPayWho.Core;
 
@@ -19,12 +19,11 @@ public static class SettlementEndpoints
             service.Preview(groupId, mode, ct))
             .WithSummary("Preview transfers for all unchecked events.").ProducesProblem(400);
 
-        groups.MapGet("/members/{id:int}/explanation", async Task<Results<Ok<ExplanationResponse>, NotFound>>
+        groups.MapGet("/members/{id:int}/explanation", async Task<Results<Ok<LiveExplanationResponse>, NotFound>>
             (int groupId, int id, SettlementMode? mode, ISettlementService service, CancellationToken ct) =>
         {
-            var group = await service.Load(groupId, mode, ct);
-            if (!group.Members.Any(m => m.Id == id)) return TypedResults.NotFound();
-            return TypedResults.Ok(SettlementService.Explain(group, id));
+            var explanation = await service.ExplainCurrent(groupId, id, mode, ct);
+            return explanation is null ? TypedResults.NotFound() : TypedResults.Ok(explanation);
         }).WithSummary("Explain a member's current balance and transfers.").ProducesProblem(400);
 
         groups.MapPost("/settlements/finalise", async Task<Results<Ok<SettlementSnapshot>, ProblemHttpResult>>

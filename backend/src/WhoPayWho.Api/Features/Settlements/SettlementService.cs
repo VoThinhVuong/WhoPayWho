@@ -1,9 +1,10 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using WhoPayWho.Api.Data;
 using WhoPayWho.Api.Data.Entities;
 using WhoPayWho.Api.Features.Events;
+using WhoPayWho.Api.Features.Groups;
 using WhoPayWho.Core;
 
 namespace WhoPayWho.Api.Features.Settlements;
@@ -41,7 +42,8 @@ public sealed class SettlementService(AppDbContext db) : ISettlementService
         var preview = Preview(group, row.CalculationVersion);
         return new(preview.Mode, preview.Currency, preview.IncludedEventIds, preview.Transfers,
             preview.Note, preview.PreviewVersion, group.Members,
-            [.. group.Events.Select(e => new IncludedEventSummary(e.Id, e.Title, e.Date, e.Total))]);
+            [.. group.Events.Select(e => new IncludedEventSummary(e.Id, e.Title, e.Date, e.Total))],
+            GroupAccess.Revision(row));
     }
 
     private static SettlementResponse Preview(Group group, long version)
@@ -52,6 +54,16 @@ public sealed class SettlementService(AppDbContext db) : ISettlementService
             : null;
         return new(group.Mode.ToString(), group.Currency.ToString(), [.. group.Events.Select(e => e.Id)],
             transfers, note, $"{group.Id}:{group.Mode}:{version}");
+    }
+
+    public async Task<LiveExplanationResponse?> ExplainCurrent(int groupId, int memberId, SettlementMode? mode, CancellationToken ct)
+    {
+        var row = await ActiveRows().AsNoTracking().SingleAsync(g => g.Id == groupId, ct);
+        var group = ActiveGroup(row, mode);
+        if (!group.Members.Any(m => m.Id == memberId)) return null;
+        var explanation = Explain(group, memberId);
+        return new(explanation.Member, explanation.Events, explanation.Balance, explanation.Transfers,
+            GroupAccess.Revision(row));
     }
 
     public static ExplanationResponse Explain(Group group, int memberId)

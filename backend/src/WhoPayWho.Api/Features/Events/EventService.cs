@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using WhoPayWho.Api.Data;
 using WhoPayWho.Api.Data.Entities;
 using WhoPayWho.Core;
+using WhoPayWho.Api.Features.Groups;
 
 namespace WhoPayWho.Api.Features.Events;
 
@@ -160,7 +161,7 @@ public sealed class EventService(AppDbContext db) : IEventService
         if (row is null) return null;
         var e = row.ToEvent();
         return new(e.Id, e.Title, e.Date, e.Total, e.Split, e.Payments, e.Participants,
-            e.Itemization, row.IsAccountedFor, Breakdown(group, e));
+            e.Itemization, row.IsAccountedFor, Breakdown(group, e), GroupAccess.Revision(group));
     }
 
     private async Task<EventRow?> Editable(int groupId, int id, CancellationToken ct)

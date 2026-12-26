@@ -13,7 +13,7 @@ public static class EventEndpoints
         events.MapPost("/preview", async Task<Results<Ok<EventPreviewResponse>, NotFound>>
             (int groupId, CreateEventRequest request, IEventService service, CancellationToken ct) =>
                 await service.Preview(groupId, request, ct) is { } result ? TypedResults.Ok(result) : TypedResults.NotFound())
-            .WithSummary("Preview each member's change in balance without saving.").ProducesProblem(400);
+            .WithSummary("Preview each member's change in balance without saving.").Produces<EventValidationProblem>(400, "application/problem+json");
 
         events.MapPost("", async Task<Results<Created<EventResponse>, NotFound>>
             (int groupId, CreateEventRequest request, IEventService service, CancellationToken ct) =>
@@ -21,22 +21,22 @@ public static class EventEndpoints
             var result = await service.Create(groupId, request, ct);
             if (result is null) return TypedResults.NotFound();
             return TypedResults.Created($"/groups/{groupId}/events/{result.Id}", result);
-        }).WithSummary("Validate and save a bill or refund.").ProducesProblem(400);
+        }).WithSummary("Validate and save a bill or refund.").Produces<EventValidationProblem>(400, "application/problem+json");
 
         events.MapGet("", async Task<Results<Ok<List<EventResponse>>, NotFound>>
             (int groupId, IEventService service, CancellationToken ct) =>
                 await service.List(groupId, ct) is { } list ? TypedResults.Ok(list) : TypedResults.NotFound())
             .WithSummary("List this group's events in ID order.");
 
-        events.MapGet("/{id:int}", async Task<Results<Ok<EventResponse>, NotFound>>
+        events.MapGet("/{id:int}", async Task<Results<Ok<EventDetailResponse>, NotFound>>
             (int groupId, int id, IEventService service, CancellationToken ct) =>
                 await service.Get(groupId, id, ct) is { } result ? TypedResults.Ok(result) : TypedResults.NotFound())
-            .WithSummary("Read one event including its split inputs.");
+            .WithSummary("Read one event including its split inputs and calculated shares.");
 
         events.MapPut("/{id:int}", async Task<Results<Ok<EventResponse>, NotFound>>
             (int groupId, int id, CreateEventRequest request, IEventService service, CancellationToken ct) =>
                 await service.Replace(groupId, id, request, ct) is { } result ? TypedResults.Ok(result) : TypedResults.NotFound())
-            .WithSummary("Replace all inputs of an unchecked event.").ProducesProblem(400).ProducesProblem(409);
+            .WithSummary("Replace all inputs of an unchecked event.").Produces<EventValidationProblem>(400, "application/problem+json").ProducesProblem(409);
 
         events.MapPatch("/{id:int}/accounting", async Task<Results<Ok<EventResponse>, NotFound, ForbidHttpResult>>
             (int groupId, int id, EventAccountingRequest request, ClaimsPrincipal user,

@@ -14,15 +14,19 @@ public sealed class EventService(AppDbContext db) : IEventService
     {
         var group = await LoadGroup(groupId, ct);
         if (group is null) return null;
-        var e = Validate(group, request);
+        return new(Breakdown(group, Validate(group, request)));
+    }
+
+    private static IReadOnlyList<EventPreviewMember> Breakdown(GroupRow group, Event e)
+    {
         var payments = e.Payments.ToDictionary(p => p.MemberId, p => p.Amount);
         var shares = ShareCalculator.Shares(e, group.Currency);
-        return new([.. group.Memberships.OrderBy(m => m.Id).Select(m =>
+        return [.. group.Memberships.OrderBy(m => m.Id).Select(m =>
         {
             var paid = payments.GetValueOrDefault(m.Id);
             var share = shares.GetValueOrDefault(m.Id);
             return new EventPreviewMember(m.Id, paid, share, paid - share);
-        })]);
+        })];
     }
 
     public async Task<EventResponse?> Create(int groupId, CreateEventRequest request, CancellationToken ct)
@@ -67,24 +71,47 @@ public sealed class EventService(AppDbContext db) : IEventService
 
     private static Event Validate(GroupRow group, CreateEventRequest request)
     {
-        if (request.Date == default) throw new DomainException("Date is required.");
-        if (request.Payments is null || request.Payments.Any(p => p is null) ||
-            request.Participants is null || request.Participants.Any(p => p is null))
-            throw new DomainException("Payments and participants must be arrays of objects.");
-        if (request.Itemization is { } bill &&
-            (bill.Items is null || bill.Items.Any(i => i is null || i.Label is null)))
-            throw new DomainException("Itemization requires an array of items with non-null labels.");
+        static EventValidationException Invalid(string code, string path, string message,
+            int? member = null, int? index = null) => new([new(code, path, message, member, index)]);
+
+        // Guard against numeric(18,2) overflow before Core sums any inputs.
+        static void CheckSize(decimal value, string path, int? member = null, int? index = null)
+        {
+            if (Math.Abs(value) >= 10_000_000_000_000_000m)
+                throw Invalid("amount_limit", path, "Amounts must have at most 16 digits before the decimal point.", member, index);
+        }
+
+        if (request.Date == default) throw Invalid("required", "date", "Date is required.");
+        CheckSize(request.Total, "total");
+        if (request.Payments is null) throw Invalid("invalid_array", "payments", "Payments must be an array.");
+        foreach (var (index, p) in request.Payments.Index())
+        {
+            if (p is null) throw Invalid("invalid_array", $"payments[{index}]", "Payment must be an object.");
+            CheckSize(p.Amount, $"payments[{index}].amount", p.MemberId);
+        }
+        if (request.Participants is null) throw Invalid("invalid_array", "participants", "Participants must be an array.");
+        foreach (var (index, p) in request.Participants.Index())
+        {
+            if (p is null) throw Invalid("invalid_array", $"participants[{index}]", "Participant must be an object.");
+            CheckSize(p.Value, $"participants[{index}].value", p.MemberId);
+        }
+        if (request.Itemization is { } bill)
+        {
+            CheckSize(bill.Subtotal, "itemization.subtotal");
+            if (bill.Items is null) throw Invalid("invalid_array", "itemization.items", "Items must be an array.");
+            foreach (var (index, item) in bill.Items.Index())
+            {
+                var path = $"itemization.items[{index}]";
+                if (item is null) throw Invalid("invalid_array", path, "Item must be an object.", index: index);
+                if (item.Label is null) throw Invalid("required", $"{path}.label", "Item label cannot be null.", item.MemberId, index);
+                CheckSize(item.Amount, $"{path}.amount", item.MemberId, index);
+            }
+        }
 
         var e = new Event(0, request.Title, request.Date, request.Total, request.Split,
             request.Payments, request.Participants, request.Itemization);
-        // PostgreSQL numeric(18,2) allows 16 digits before the decimal point.
-        static bool TooLarge(decimal value) => Math.Abs(value) >= 10_000_000_000_000_000m;
-        if (TooLarge(e.Total) || e.Payments.Any(p => TooLarge(p.Amount)) ||
-            e.Participants.Any(p => TooLarge(p.Value)) ||
-            e.Itemization is { } it && (TooLarge(it.Subtotal) || it.Items.Any(i => TooLarge(i.Amount))))
-            throw new DomainException("Amounts must have at most 16 digits before the decimal point.");
-        var errors = EventValidator.Validate(group.Memberships.Select(m => new Member(m.Id, m.Name)).ToList(), e, group.Currency);
-        if (errors.Count > 0) throw new DomainException(errors);
+        var errors = EventValidator.ValidateInputs(group.Memberships.Select(m => new Member(m.Id, m.Name)).ToList(), e, group.Currency);
+        if (errors.Count > 0) throw new EventValidationException(errors);
         return e;
     }
 
@@ -125,8 +152,16 @@ public sealed class EventService(AppDbContext db) : IEventService
         return rows.ConvertAll(Response);
     }
 
-    public async Task<EventResponse?> Get(int groupId, int id, CancellationToken ct) =>
-        await Events(groupId).SingleOrDefaultAsync(e => e.Id == id, ct) is { } row ? Response(row) : null;
+    public async Task<EventDetailResponse?> Get(int groupId, int id, CancellationToken ct)
+    {
+        var group = await LoadGroup(groupId, ct);
+        if (group is null) return null;
+        var row = await Events(groupId).SingleOrDefaultAsync(e => e.Id == id, ct);
+        if (row is null) return null;
+        var e = row.ToEvent();
+        return new(e.Id, e.Title, e.Date, e.Total, e.Split, e.Payments, e.Participants,
+            e.Itemization, row.IsAccountedFor, Breakdown(group, e));
+    }
 
     private async Task<EventRow?> Editable(int groupId, int id, CancellationToken ct)
     {

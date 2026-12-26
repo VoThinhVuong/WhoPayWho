@@ -42,7 +42,14 @@ public class EventAccountingTests(PostgresFixture postgres) : IClassFixture<Post
         };
         var invalid = bill with { total = 1.50m, payments = [new { memberId = alice, amount = 1.50m }] };
         foreach (var url in new[] { events, events + "/preview" })
-            Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(url, invalid)).StatusCode);
+        {
+            var rejected = await client.PostAsJsonAsync(url, invalid);
+            Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+            var problem = await rejected.Content.ReadFromJsonAsync<EventValidationProblem>();
+            Assert.Equal("invalid_input", problem!.Code);
+            Assert.Contains(problem.Issues, issue => issue.Code == "currency_precision" &&
+                issue.Field == "payments[0].amount" && issue.MemberId == alice);
+        }
 
         await using var db = postgres.NewContext();
         var before = await db.Groups.AsNoTracking().SingleAsync(g => g.Id == id);
@@ -58,11 +65,51 @@ public class EventAccountingTests(PostgresFixture postgres) : IClassFixture<Post
         Assert.Empty((await client.GetFromJsonAsync<JsonElement[]>(events))!);
         var saved = await client.PostAsJsonAsync(events, bill);
         saved.EnsureSuccessStatusCode();
+        var detail = await client.GetFromJsonAsync<JsonElement>(saved.Headers.Location);
+        Assert.Equal(preview.Members, detail.GetProperty("members").Deserialize<EventPreviewMember[]>(JsonSerializerOptions.Web));
+        Assert.False(Assert.Single((await client.GetFromJsonAsync<JsonElement[]>(events))!).TryGetProperty("members", out _));
         var balances = await client.GetFromJsonAsync<BalanceResponse[]>(group + "/balances");
         Assert.Equal(preview.Members.Select(m => (m.MemberId, m.Net)), balances!.Select(m => (m.MemberId, m.Balance)));
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync(saved.Headers.Location)).StatusCode);
         Assert.NotNull((await db.Groups.SingleAsync(g => g.Id == id)).CurrencyLockedAt);
         Assert.False(await db.Memberships.AnyAsync(m => m.GroupId == id && m.FirstFinancialUseAt == null));
+    }
+
+    [Fact]
+    public async Task Concurrent_replacements_are_atomic_and_a_later_save_overwrites_them()
+    {
+        await using var factory = App();
+        using var client = factory.CreateClient();
+        await client.RegisterAsync("Kim");
+        var group = $"/groups/{await Add(client, "/groups", "Weekend")}";
+        var a = await Add(client, group + "/members", "An");
+        var b = await Add(client, group + "/members", "Bao");
+        var events = group + "/events";
+        var bill = new
+        {
+            title = "Tea", date = "2026-12-24", split = "Equal", total = 50,
+            payments = new[] { new { memberId = a, amount = 50 } },
+            participants = new[] { new { memberId = b } }
+        };
+        var refund = bill with
+        {
+            title = "Return", total = -80,
+            payments = [new { memberId = b, amount = -80 }],
+            participants = [new { memberId = a }]
+        };
+        var created = await client.PostAsJsonAsync(events, bill);
+        var location = created.EnsureSuccessStatusCode().Headers.Location;
+        var saves = await Task.WhenAll(client.PutAsJsonAsync(location, bill), client.PutAsJsonAsync(location, refund));
+        foreach (var save in saves) save.EnsureSuccessStatusCode();
+
+        var detail = await client.GetFromJsonAsync<JsonElement>(location);
+        var winner = detail.GetProperty("title").GetString() == bill.title ? bill : refund;
+        Assert.Equal(winner.total, detail.GetProperty("total").GetDecimal());
+        Assert.Equal(winner.payments[0].memberId, detail.GetProperty("payments")[0].GetProperty("memberId").GetInt32());
+        Assert.Equal(winner.participants[0].memberId, detail.GetProperty("participants")[0].GetProperty("memberId").GetInt32());
+        var last = bill with { title = "Final" };
+        (await client.PutAsJsonAsync(location, last)).EnsureSuccessStatusCode();
+        Assert.Equal(last.title, (await client.GetFromJsonAsync<JsonElement>(location)).GetProperty("title").GetString());
     }
 
     [Fact]
@@ -104,6 +151,10 @@ public class EventAccountingTests(PostgresFixture postgres) : IClassFixture<Post
         for (var i = 0; i < 2; i++)
             (await leader.PatchAsJsonAsync(patch, exclude)).EnsureSuccessStatusCode();
         Assert.True(Assert.Single((await member.GetFromJsonAsync<JsonElement[]>(events))!).GetProperty("isAccountedFor").GetBoolean());
+        var checkedDetail = await member.GetFromJsonAsync<JsonElement>(location);
+        var breakdown = checkedDetail.GetProperty("members").Deserialize<EventPreviewMember[]>(JsonSerializerOptions.Web)!;
+        Assert.Contains(new EventPreviewMember(an, 0, 67, -67), breakdown);
+        Assert.Contains(new EventPreviewMember(chi, 0, 0, 0), breakdown);
         Assert.All((await member.GetFromJsonAsync<BalanceResponse[]>(group + "/balances"))!, b => Assert.Equal(0, b.Balance));
         Assert.Equal(HttpStatusCode.NoContent, (await member.GetAsync(group + "/settlements/latest")).StatusCode);
         foreach (var client in new[] { member, leader })
@@ -129,6 +180,7 @@ public class EventAccountingTests(PostgresFixture postgres) : IClassFixture<Post
         Assert.Equal(JsonValueKind.Null, result.GetProperty("participants")[0].GetProperty("coveredBy").ValueKind);
         Assert.Equal(120, result.GetProperty("payments")[0].GetProperty("amount").GetDecimal());
         Assert.Equal(HttpStatusCode.NoContent, (await member.DeleteAsync(location)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await leader.PutAsJsonAsync(location, replacement)).StatusCode);
         Assert.Equal(4, await db.Memberships.CountAsync(m => m.GroupId == id && m.FirstFinancialUseAt != null));
     }
 }

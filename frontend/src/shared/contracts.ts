@@ -1033,7 +1033,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/problem+json": components["schemas"]["EventValidationProblem"];
                     };
                 };
                 /** @description Not Found */
@@ -1058,7 +1058,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read one event including its split inputs. */
+        /** Read one event including its split inputs and calculated shares. */
         get: {
             parameters: {
                 query?: never;
@@ -1077,7 +1077,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["EventResponse"];
+                        "application/json": components["schemas"]["EventDetailResponse"];
                     };
                 };
                 /** @description Not Found */
@@ -1121,7 +1121,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/problem+json": components["schemas"]["EventValidationProblem"];
                     };
                 };
                 /** @description Not Found */
@@ -1285,7 +1285,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/problem+json": components["schemas"]["EventValidationProblem"];
                     };
                 };
                 /** @description Not Found */
@@ -1942,6 +1942,21 @@ export interface components {
         EventAccountingRequest: {
             isAccountedFor: boolean;
         };
+        EventDetailResponse: {
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            id: number | string;
+            isAccountedFor: boolean;
+            itemization: null | components["schemas"]["Itemization"];
+            members: components["schemas"]["EventPreviewMember"][];
+            participants: components["schemas"]["Participant"][];
+            payments: components["schemas"]["Payment"][];
+            split: components["schemas"]["SplitMethod"];
+            title: string;
+            /** Format: double */
+            total: number | string;
+        };
         EventPreviewMember: {
             /** Format: int32 */
             memberId: number | string;
@@ -1968,6 +1983,25 @@ export interface components {
             title: string;
             /** Format: double */
             total: number | string;
+        };
+        EventValidationIssue: {
+            code: string;
+            field: string;
+            /** Format: int32 */
+            itemIndex?: null | number | string;
+            /** Format: int32 */
+            memberId?: null | number | string;
+            message: string;
+        };
+        EventValidationProblem: {
+            code: string;
+            detail?: null | string;
+            instance?: null | string;
+            issues: components["schemas"]["EventValidationIssue"][];
+            /** Format: int32 */
+            status?: null | number | string;
+            title?: null | string;
+            type?: null | string;
         };
         ExplainedTransfer: {
             note: null | string;

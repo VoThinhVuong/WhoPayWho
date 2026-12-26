@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using System.Text.Json.Serialization;
 using WhoPayWho.Core;
 
@@ -12,6 +13,22 @@ public sealed record CreateEventRequest(string Title, DateOnly Date, decimal Tot
 public sealed record EventResponse(int Id, string Title, DateOnly Date, decimal Total,
     SplitMethod Split, IReadOnlyList<Payment> Payments, IReadOnlyList<Participant> Participants,
     Itemization? Itemization, bool IsAccountedFor);
+
+public sealed record EventDetailResponse(int Id, string Title, DateOnly Date, decimal Total,
+    SplitMethod Split, IReadOnlyList<Payment> Payments, IReadOnlyList<Participant> Participants,
+    Itemization? Itemization, bool IsAccountedFor, IReadOnlyList<EventPreviewMember> Members);
+
+public sealed class EventValidationProblem : ProblemDetails
+{
+    public required string Code { get; init; }
+    public required IReadOnlyList<EventValidationIssue> Issues { get; init; }
+}
+
+internal sealed class EventValidationException(IReadOnlyList<EventValidationIssue> issues)
+    : DomainException(issues.Select(issue => issue.Message).ToArray())
+{
+    public IReadOnlyList<EventValidationIssue> Issues { get; } = issues;
+}
 
 public sealed record EventPreviewResponse(IReadOnlyList<EventPreviewMember> Members);
 public sealed record EventPreviewMember(int MemberId, decimal Paid, decimal Share, decimal Net);

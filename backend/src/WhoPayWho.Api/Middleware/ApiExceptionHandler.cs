@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using WhoPayWho.Api.Features.Events;
 using WhoPayWho.Core;
 
 namespace WhoPayWho.Api.Middleware;
@@ -23,6 +24,7 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : I
         context.Response.Headers.CacheControl = "no-store";
         var extensions = new Dictionary<string, object?> { ["code"] = code };
         if (exception is ConflictException { Indices: { } indices }) extensions["indices"] = indices;
+        if (exception is EventValidationException validation) extensions["issues"] = validation.Issues;
         await TypedResults.Problem(detail: detail, statusCode: status, extensions: extensions).ExecuteAsync(context);
         return true;
     }

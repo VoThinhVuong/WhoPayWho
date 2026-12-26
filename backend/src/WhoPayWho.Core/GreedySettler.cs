@@ -7,7 +7,11 @@ public interface ISettler
 
 public class GreedySettler : ISettler
 {
-    public IReadOnlyList<Transfer> Settle(Group group) => Match(BalanceCalculator.Balances(group));
+    public IReadOnlyList<Transfer> Settle(Group group)
+    {
+        GroupCapacity.Validate(group.Members.Count);
+        return Match(BalanceCalculator.Balances(group));
+    }
 
     // Largest debtor pays largest creditor, ties by lowest ID, until every balance is zero.
     public static IReadOnlyList<Transfer> Match(IReadOnlyDictionary<int, decimal> balances)

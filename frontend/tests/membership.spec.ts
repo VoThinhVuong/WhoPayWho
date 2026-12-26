@@ -27,6 +27,126 @@ async function create(page: Page, name: string) {
   return new URL(page.url()).pathname.split('/').at(-1)!
 }
 
+test('optimal settlement explains mixed exchanges in live and saved views', async ({
+  page,
+  browser,
+}) => {
+  const groupId = await create(page, 'Optimal settlement ' + Date.now())
+  const home = baseURL + '/g/' + groupId
+  const api = '/groups/' + groupId
+  await page.getByRole('link', { name: '3 members' }).click()
+  await page.getByRole('button', { name: 'Add members' }).click()
+  const add = page.getByRole('dialog')
+  await add.getByLabel('Member names').fill('Dana')
+  await add.getByRole('button', { name: 'Add members' }).click()
+  await expect(page.getByText('Dana', { exact: true })).toBeVisible()
+  const members: { id: number; name: string }[] = await (
+    await page.request.get(api + '/members')
+  ).json()
+  const id = (name: string) => members.find((member) => member.name === name)!.id
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: 'Bob' })
+    .getByRole('button', { name: 'Invite', exact: true })
+    .click()
+  const invite = await page.getByLabel('Private link').inputValue()
+  const { token } = await (await page.request.get('/api/auth/csrf')).json()
+  const headers = { 'X-CSRF-TOKEN': token }
+  async function obligation(from: string, to: string, total: number, title: string) {
+    const response = await page.request.post(api + '/events', {
+      headers,
+      data: {
+        title,
+        date: '2026-12-24',
+        total,
+        split: 'Equal',
+        payments: [{ memberId: id(to), amount: total }],
+        participants: [{ memberId: id(from) }],
+      },
+    })
+    expect(response.ok()).toBeTruthy()
+    return (await response.json()).id as number
+  }
+  async function finalise() {
+    await page.getByRole('button', { name: 'Finalise', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Save settlement' }).click()
+    await expect(page).toHaveURL(home + '/settle/latest')
+  }
+
+  const bob = await browser.newPage({ ignoreHTTPSErrors: true })
+  try {
+    await bob.goto(invite)
+    await bob.getByText('Sign in or continue as guest').click()
+    await guest(bob, 'Bob')
+    await bob.getByText('Join as Bob').click()
+    await expect(bob).toHaveURL(home)
+    await obligation('Alice', 'Chi', 6, 'Dinner')
+    const taxi = await obligation('Alice', 'Dana', 4, 'Taxi')
+    await obligation('Bob', 'Chi', 4, 'Coffee')
+    await obligation('Bob', 'Dana', 6, 'Tickets')
+    const current = home + '/settle/current/Simplified'
+    await page.goto(current)
+    const disclosures = page.locator('.payment-evidence > summary')
+    await expect(disclosures).toHaveCount(2)
+    await expect(page.locator('.payment-evidence[open]')).toHaveCount(0)
+    await disclosures.first().focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByText('Suggested payments', { exact: true })).toBeVisible()
+    await expect(page.getByText(/You owe Dana/)).toBeVisible()
+    await expect(page.getByText('Already owed to the same recipient')).toBeVisible()
+
+    const breakdown = home + '/breakdown/current/Simplified/' + id('Bob')
+    await bob.goto(breakdown)
+    const why = bob.locator('.payment-evidence > summary')
+    await expect(why).toHaveCount(1)
+    await why.focus()
+    await bob.keyboard.press('Enter')
+    await expect(bob.getByText(/You owe Chi/)).toBeVisible()
+    await bob.getByRole('link', { name: 'Taxi', exact: true }).click()
+    await expect(bob).toHaveURL(home + '/events/' + taxi)
+    await expect(bob.getByRole('heading', { name: 'Balance change for Alice' })).toBeVisible()
+    await bob.getByRole('link', { name: 'Back' }).click()
+    await expect(bob).toHaveURL(breakdown)
+    await expect(why.locator('..')).toHaveAttribute('open', '')
+    for (const width of [360, 1280]) {
+      await bob.setViewportSize({ width, height: 850 })
+      for (const lang of ['vi', 'en']) {
+        await bob.locator('.gp-header select').selectOption(lang)
+        await expect(why).toHaveText(
+          lang === 'vi' ? 'Vì sao có khoản thanh toán này?' : 'Why this payment?',
+        )
+        expect(await bob.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        )
+      }
+    }
+
+    await finalise()
+    expect(
+      (
+        await page.request.patch(api + '/members/' + id('Alice'), {
+          headers,
+          data: { name: 'Alice renamed' },
+        })
+      ).ok(),
+    ).toBeTruthy()
+    await bob.goto(home + '/breakdown/latest/' + id('Bob'))
+    await why.click()
+    await expect(bob.getByText(/Alice owes Dana/)).toBeVisible()
+    await bob.getByRole('link', { name: 'Taxi', exact: true }).click()
+    await expect(bob).toHaveURL(home + '/breakdown/latest/' + id('Alice') + '/events/' + taxi)
+    await expect(bob.getByRole('heading', { name: 'Balance change for Alice' })).toBeVisible()
+
+    await obligation('Bob', 'Chi', 5, 'Replacement')
+    await page.goto(current)
+    await finalise()
+    await bob.reload()
+    await expect(bob.getByRole('alert')).toContainText(/replaced/)
+  } finally {
+    await bob.close()
+  }
+})
+
 test('event lifecycle across creator and member sessions', async ({ page, browser }) => {
   const id = await create(page, 'Outing ' + Date.now())
   const home = baseURL + '/g/' + id

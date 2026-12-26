@@ -37,6 +37,9 @@ const en = {
   subtotal: 'Original subtotal',
   items: 'Personal items',
   gone: 'This event is no longer available.',
+  noRemainder: 'No one shares a remainder.',
+  coverage: 'Share coverage',
+  covers: '{{covering}} covers {{member}}’s share.',
 }
 
 const vi: Record<keyof typeof en, string> = {
@@ -76,6 +79,9 @@ const vi: Record<keyof typeof en, string> = {
   subtotal: 'Tổng tiền ban đầu',
   items: 'Món riêng',
   gone: 'Sự kiện này không còn khả dụng.',
+  noRemainder: 'Không có ai chia phần còn lại.',
+  coverage: 'Trả thay',
+  covers: '{{covering}} trả thay phần của {{member}}.',
 }
 
 i18n.addResourceBundle('en', 'editor', en)

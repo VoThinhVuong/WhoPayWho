@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Copy, Pencil, Trash2 } from 'lucide-react'
@@ -8,10 +8,17 @@ import { ApiError, groupApi } from '@/shared/api'
 import { Dialog } from '@/shared/dialog'
 import LanguageSwitcher from '@/shared/LanguageSwitcher'
 import { errorMessage } from '@/shared/i18n'
-import { refreshGroups, useEvent, useGroup, useMembers } from '@/shared/queries'
-import { AmountCard, Avatar, Button, Money, PageHeader, Skeleton } from '@/shared/ui'
-import { EventPreview } from './components/EventPreview'
-import { splitName } from './components/SplitEditor'
+import {
+  refreshGroups,
+  useCurrentExplanation,
+  useEvent,
+  useGroup,
+  useMembers,
+} from '@/shared/queries'
+import { Button, Money, PageHeader, Skeleton } from '@/shared/ui'
+import { EventCalculation } from '../breakdown/EventCalculation'
+import { currentBreakdownPath, isRouteId } from '../breakdown/model'
+import { EventDetailContent } from './components/EventDetailContent'
 import { useAccounting } from './useAccounting'
 import './editorTranslations'
 import './events.css'
@@ -21,7 +28,30 @@ export default function EventDetailPage() {
   const { groupId = '', eventId = '' } = useParams()
   const groupUrl = '/g/' + groupId
   const navigate = useNavigate()
-  const { t, i18n } = useTranslation('editor')
+  const { state } = useLocation()
+  const { t } = useTranslation('editor')
+  const context = state?.eventBreakdown
+  const mode =
+    context?.mode === 'Direct' || context?.mode === 'Simplified' ? context.mode : undefined
+  const memberId =
+    typeof context?.memberId === 'string' && isRouteId(context.memberId)
+      ? context.memberId
+      : undefined
+  const revision =
+    context?.groupId === groupId &&
+    context?.eventId === eventId &&
+    typeof context?.groupRevision === 'string'
+      ? context.groupRevision
+      : undefined
+  const explanation = useCurrentExplanation(
+    groupId,
+    mode ?? 'Direct',
+    memberId ?? '',
+    !!(revision && mode && memberId),
+  )
+  const breakdownUrl =
+    revision && mode && memberId ? currentBreakdownPath(groupId, mode, memberId) : undefined
+  const back = breakdownUrl ?? groupUrl
   const detail = useGroup(groupId)
   const people = useMembers(groupId)
   const saved = useEvent(groupId, eventId)
@@ -44,14 +74,40 @@ export default function EventDetailPage() {
     },
     onSettled: () => refreshGroups(),
   })
-  const error = detail.error || people.error || saved.error
+  const event = saved.data
+  const member = explanation.data?.member
+  const line = explanation.data?.events.find((item) => String(item.eventId) === eventId)
+  const missing = (error: unknown) => error instanceof ApiError && error.status === 404
+  if (
+    breakdownUrl &&
+    (missing(saved.error) ||
+      missing(explanation.error) ||
+      (saved.isFetchedAfterMount &&
+        event &&
+        (String(event.id) !== eventId ||
+          event.isAccountedFor ||
+          event.groupRevision !== revision)) ||
+      (explanation.isFetchedAfterMount &&
+        explanation.data &&
+        (explanation.data.groupRevision !== revision || !line || String(member?.id) !== memberId)))
+  ) {
+    return (
+      <>
+        <p role="alert">{t('eventBreakdown:stale')}</p>
+        <Link className="gp-btn gp-secondary" to={breakdownUrl} replace>
+          {t('eventBreakdown:refresh')}
+        </Link>
+      </>
+    )
+  }
+  const error = detail.error || people.error || saved.error || (breakdownUrl && explanation.error)
   if (error)
     return (
       <>
         <p role="alert">
           {error instanceof ApiError && error.status === 404 ? t('gone') : errorMessage(error)}
         </p>
-        <Link className="gp-btn gp-secondary" to={groupUrl}>
+        <Link className="gp-btn gp-secondary" to={back}>
           {t('shell:back')}
         </Link>
         <Button variant="ghost" onClick={() => void refreshGroups()}>
@@ -59,113 +115,86 @@ export default function EventDetailPage() {
         </Button>
       </>
     )
-  const event = saved.data
   const group = detail.data
   const currency = group?.currency
-  if (!event || !group || !currency || !people.data) return <Skeleton />
+  if (
+    !event ||
+    !group ||
+    !currency ||
+    !people.data ||
+    (breakdownUrl && (!line || !saved.isFetchedAfterMount || !explanation.isFetchedAfterMount))
+  )
+    return <Skeleton />
   const members = people.data.map((m) => ({
     id: Number(m.id),
-    name: Number(m.id) === Number(group.myMembershipId) ? t('shell:you') : m.name,
+    name: !breakdownUrl && Number(m.id) === Number(group.myMembershipId) ? t('shell:you') : m.name,
   }))
-  const names = new Map(members.map((m) => [m.id, m.name]))
-  const name = (id: string | number) => names.get(Number(id)) ?? t('shell:unknown', { id })
-  const refund = Number(event.total) < 0
   const checked = event.isAccountedFor
   const busy = accounting.isPending || removal.isPending
-  const bill = event.itemization
-  const date = new Intl.DateTimeFormat(i18n.language === 'vi' ? 'vi-VN' : 'en-US', {
-    dateStyle: 'medium',
-    timeZone: 'UTC',
-  }).format(new Date(event.date))
   return (
     <div className="event-page">
-      <PageHeader title={event.title} back={groupUrl}>
+      <PageHeader
+        title={event.title}
+        back={back}
+        onBack={breakdownUrl ? () => navigate(-1) : undefined}
+      >
         <LanguageSwitcher />
       </PageHeader>
-      <div className="ev-detail">
-        <div className="ev-summary">
-          <AmountCard label={t(refund ? 'refund' : 'cost') + ' · ' + currency}>
-            <Money amount={event.total} currency={currency} />
-            <p>
-              {group.name} · <time dateTime={event.date}>{date}</time>
-            </p>
-            <strong>{t(checked ? 'shell:accounted' : 'shell:active')}</strong>
-          </AmountCard>
-          <div className="ev-tools">
-            {!checked && !busy && (
-              <Link className="gp-btn gp-primary" to="edit">
-                <Pencil size={17} />
-                {t('edit')}
-              </Link>
-            )}
-            {!busy && (
-              <Link className="gp-btn gp-secondary" to="duplicate">
-                <Copy size={17} />
-                {t('duplicate')}
-              </Link>
-            )}
-            {!checked && (
-              <Button variant="ghost" disabled={busy} onClick={() => setConfirm(true)}>
-                <Trash2 size={17} />
-                {t('delete')}
+      <EventDetailContent
+        event={event}
+        rows={event.members}
+        members={members}
+        currency={currency}
+        groupName={group.name}
+        status={t(checked ? 'shell:accounted' : 'shell:active')}
+        calculation={
+          breakdownUrl &&
+          line &&
+          member && (
+            <EventCalculation
+              member={member.name}
+              line={line}
+              currency={currency}
+              refund={Number(event.total) < 0}
+            />
+          )
+        }
+        controls={
+          <>
+            <div className="ev-tools">
+              {!checked && !busy && (
+                <Link className="gp-btn gp-primary" to="edit">
+                  <Pencil size={17} />
+                  {t('edit')}
+                </Link>
+              )}
+              {!busy && (
+                <Link className="gp-btn gp-secondary" to="duplicate">
+                  <Copy size={17} />
+                  {t('duplicate')}
+                </Link>
+              )}
+              {!checked && (
+                <Button variant="ghost" disabled={busy} onClick={() => setConfirm(true)}>
+                  <Trash2 size={17} />
+                  {t('delete')}
+                </Button>
+              )}
+            </div>
+            {checked && <p>{t('locked')}</p>}
+            {group.isCreator && (
+              <Button
+                variant="secondary"
+                busy={accounting.isPending}
+                disabled={busy}
+                onClick={() => accounting.change(event)}
+              >
+                {t(checked ? 'uncheck' : 'check')}
               </Button>
             )}
-          </div>
-          {checked && <p>{t('locked')}</p>}
-          {group.isCreator && (
-            <Button
-              variant="secondary"
-              busy={accounting.isPending}
-              disabled={busy}
-              onClick={() => accounting.change(event)}
-            >
-              {t(checked ? 'uncheck' : 'check')}
-            </Button>
-          )}
-          <section className="event-card">
-            <h2>{t(refund ? 'received' : 'paid')}</h2>
-            {event.payments.map((p) => (
-              <div className="ev-line" key={p.memberId}>
-                <Avatar name={name(p.memberId)} />
-                <span>{name(p.memberId)}</span>
-                <Money currency={currency} amount={p.amount} />
-              </div>
-            ))}
-          </section>
-          <section className="event-card">
-            <h2>{splitName(event.split)}</h2>
-            {bill && (
-              <>
-                <div className="ev-line">
-                  {t('subtotal')}
-                  <Money currency={currency} amount={bill.subtotal} />
-                </div>
-                {!!bill.items.length && <h3>{t('items')}</h3>}
-                {bill.items.map((item, i) => (
-                  <div className="ev-line" key={i}>
-                    <span>
-                      {name(item.memberId)}
-                      {item.label && ' · ' + item.label}
-                    </span>
-                    <Money currency={currency} amount={item.amount} />
-                  </div>
-                ))}
-              </>
-            )}
-            {!!event.participants.length && <h3>{t(bill ? 'remainder' : 'participants')}</h3>}
-            {event.participants.map((p) => (
-              <div className="ev-line" key={p.memberId}>
-                <span>{name(p.memberId)}</span>
-                {event.split === 'Percentage' && <span>{p.value ?? 0}%</span>}
-                {(event.split === 'Exact' || event.split === 'Proportional') && (
-                  <Money currency={currency} amount={p.value ?? 0} />
-                )}
-              </div>
-            ))}
-          </section>
-        </div>
-        <EventPreview rows={event.members} event={event} members={members} currency={currency} />
-      </div>
+          </>
+        }
+      />
       {accounting.dialog}
       <Dialog
         open={confirm && !checked}

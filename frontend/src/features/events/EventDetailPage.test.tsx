@@ -16,7 +16,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function mount(creator: boolean, checked: boolean) {
+function mount(creator: boolean, checked: boolean, fromBreakdown?: string, deleted = false) {
   setSession({ id: 80, kind: 'Guest', name: 'An' })
   const key = ['groups', 80, '7']
   const group = { name: 'Trip', currency: 'USD', isCreator: creator, myMembershipId: 3 }
@@ -28,6 +28,7 @@ function mount(creator: boolean, checked: boolean) {
     id: 8,
     title: 'Cafe',
     total: 120,
+    groupRevision: 'current-revision',
     date: '2026-12-25',
     isAccountedFor: checked,
     split: 'Itemized',
@@ -44,6 +45,22 @@ function mount(creator: boolean, checked: boolean) {
   queryClient.setQueryData([...key, 'events', '8'], event)
   const fetch = vi.fn(async (url: string, request: RequestInit) => {
     if (request.method === 'DELETE') return new Response(null, { status: 204 })
+    if (deleted && url.endsWith('/8')) return new Response(null, { status: 404 })
+    if (url.includes('/explanation?')) {
+      return Response.json({
+        groupRevision: 'current-revision',
+        member: members[1],
+        events: [
+          {
+            ...event.members[1],
+            eventId: 8,
+            title: event.title,
+            date: event.date,
+            runningBalance: -50,
+          },
+        ],
+      })
+    }
     return Response.json(
       url === '/api/auth/csrf'
         ? { token: 'csrf' }
@@ -57,8 +74,29 @@ function mount(creator: boolean, checked: boolean) {
   vi.stubGlobal('fetch', fetch)
   render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/g/7/events/8']}>
+      <MemoryRouter
+        initialEntries={
+          fromBreakdown
+            ? [
+                '/g/7/breakdown/current/Direct/4',
+                {
+                  pathname: '/g/7/events/8',
+                  state: {
+                    eventBreakdown: {
+                      groupId: '7',
+                      eventId: '8',
+                      memberId: '4',
+                      mode: 'Direct',
+                      groupRevision: fromBreakdown,
+                    },
+                  },
+                },
+              ]
+            : ['/g/7/events/8']
+        }
+      >
         <Routes>
+          <Route path="/g/7/breakdown/current/Direct/4" element={<p>Member breakdown</p>} />
           <Route path="/g/:groupId/events/:eventId" element={<EventDetailPage />} />
           <Route path="/g/:groupId" element={<p>Group screen</p>} />
         </Routes>
@@ -67,6 +105,31 @@ function mount(creator: boolean, checked: boolean) {
   )
   return fetch
 }
+
+it('shows the selected member’s fresh calculation and returns to their breakdown', async () => {
+  mount(true, false, 'current-revision')
+  const heading = await screen.findByRole('heading', { name: 'Balance change for Chi' })
+  expect(heading.closest('section')).toHaveTextContent('Balance after this event-$50.00')
+  await userEvent.click(screen.getByRole('link', { name: 'Back' }))
+  expect(screen.getByText('Member breakdown')).toBeVisible()
+})
+
+it.each([
+  ['older-revision', false],
+  ['current-revision', true],
+  ['current-revision', false],
+])(
+  'requests refresh when event revision %s, deletion %s or accounting makes the row stale',
+  async (revision, deleted) => {
+    mount(true, revision === 'current-revision' && !deleted, revision, deleted)
+    expect(await screen.findByRole('alert')).toHaveTextContent('balances have changed')
+    expect(screen.queryByRole('heading', { name: 'Balance change for Chi' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Refresh breakdown' })).toHaveAttribute(
+      'href',
+      '/g/7/breakdown/current/Direct/4',
+    )
+  },
+)
 
 it('shows saved items, allows duplication and protects checked events for members', () => {
   mount(false, true)

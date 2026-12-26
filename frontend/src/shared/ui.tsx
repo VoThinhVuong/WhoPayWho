@@ -7,12 +7,33 @@ import { twMerge } from 'tailwind-merge'
 import './ui.css'
 
 type Content = { children?: ReactNode }
-export function PageHeader({ title, back, children }: Content & { title: string; back?: string }) {
+export function PageHeader({
+  title,
+  back,
+  onBack,
+  children,
+}: Content & { title: string; back?: string; onBack?: () => void }) {
   const { t } = useTranslation('shell')
   return (
     <header className="gp-header">
       {back && (
-        <Link to={back} aria-label={t('back')}>
+        <Link
+          to={back}
+          aria-label={t('back')}
+          onClick={(event) => {
+            if (
+              onBack &&
+              event.button === 0 &&
+              !event.metaKey &&
+              !event.ctrlKey &&
+              !event.altKey &&
+              !event.shiftKey
+            ) {
+              event.preventDefault()
+              onBack()
+            }
+          }}
+        >
           <ArrowLeft />
         </Link>
       )}
@@ -63,13 +84,12 @@ const formats = {
   VND: new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }),
   USD: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }),
 }
-export function Money({ amount, currency }: { amount: number | string; currency: string }) {
+export function formatMoney(amount: number | string, currency: string) {
   const format = currency === 'VND' ? formats.VND : currency === 'USD' ? formats.USD : null
-  return (
-    <span className="gp-money">
-      {format && Number.isFinite(Number(amount)) ? format.format(Number(amount)) : '—'}
-    </span>
-  )
+  return format && Number.isFinite(Number(amount)) ? format.format(Number(amount)) : '—'
+}
+export function Money({ amount, currency }: { amount: number | string; currency: string }) {
+  return <span className="gp-money">{formatMoney(amount, currency)}</span>
 }
 export function Avatar({ name }: { name: string }) {
   const initials = name

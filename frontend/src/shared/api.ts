@@ -1,4 +1,5 @@
 import type { components } from './contracts'
+import { startUpdateBlocker } from '@/app/pwa/updateBlockers'
 
 type Schema = components['schemas']
 type Mode = NonNullable<Schema['SettlementMode']>
@@ -7,6 +8,7 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly problem: (Schema['ProblemDetails'] & { code?: string; indices?: number[] }) | null,
+    readonly write = false,
   ) {
     super(
       problem?.detail ||
@@ -24,6 +26,46 @@ export class ApiError extends Error {
 }
 
 export const sessionEvents = new EventTarget()
+let connectionRevision = 0
+let serverWritesAllowed = true
+let sessionRevision = 0
+
+export function pauseServerWrites() {
+  serverWritesAllowed = false
+  connectionRevision++
+}
+
+export function resumeServerWrites() {
+  serverWritesAllowed = true
+}
+
+export function canRefreshServerData() {
+  return navigator.onLine && serverWritesAllowed
+}
+
+export function assertServerWritesAllowed(revision = connectionRevision) {
+  if (!canRefreshServerData() || revision !== connectionRevision) throw new NetworkError()
+  return connectionRevision
+}
+
+export function invalidateSessionRequests() {
+  sessionRevision++
+  connectionRevision++
+}
+
+export class NetworkError extends Error {
+  constructor(readonly uncertain = false) {
+    super('Could not complete the request')
+  }
+}
+
+export function isUncertainWrite(error: unknown) {
+  return (
+    (error instanceof NetworkError && error.uncertain) ||
+    error instanceof TypeError ||
+    (error instanceof ApiError && (error.status === 408 || error.status >= 500))
+  )
+}
 
 export function call<T = void>(
   path: string,
@@ -37,30 +79,65 @@ export async function call(
   body?: object,
   signal?: AbortSignal,
 ): Promise<unknown> {
+  if (!navigator.onLine) throw new NetworkError()
+  const write = method !== 'GET' && !path.endsWith('/preview')
+  const release = write ? startUpdateBlocker() : undefined
+  try {
+    return await request(path, method, body, signal, write)
+  } finally {
+    release?.()
+  }
+}
+
+async function request(
+  path: string,
+  method: string,
+  body: object | undefined,
+  signal: AbortSignal | undefined,
+  write: boolean,
+) {
   const headers = new Headers()
+  const session = sessionRevision
   if (method !== 'GET') {
+    const revision = assertServerWritesAllowed()
     const { token } = await call<Schema['CsrfResponse']>('/api/auth/csrf', 'GET', undefined, signal)
+    assertServerWritesAllowed(revision)
     headers.set('X-CSRF-TOKEN', token)
     if (body) headers.set('Content-Type', 'application/json')
   }
-  const response = await fetch(path, {
-    method,
-    signal,
-    cache: 'no-store',
-    headers,
-    body: body && JSON.stringify(body),
-  })
+  if (!navigator.onLine) throw new NetworkError()
+  let response: Response
+  try {
+    response = await fetch(path, {
+      method,
+      signal,
+      cache: 'no-store',
+      headers,
+      body: body && JSON.stringify(body),
+    })
+  } catch (error) {
+    if (signal?.aborted) throw error
+    sessionEvents.dispatchEvent(new Event('network-failed'))
+    throw new NetworkError(write)
+  }
   if (!response.ok) {
     if (
       response.status === 401 &&
       (path.startsWith('/groups') || path === '/api/dashboard') &&
+      session === sessionRevision &&
       !signal?.aborted
     )
       sessionEvents.dispatchEvent(new Event('expired'))
     const problem = await response.json().catch(() => null)
-    throw new ApiError(response.status, problem)
+    throw new ApiError(response.status, problem, write)
   }
-  return response.status === 204 ? undefined : await response.json()
+  try {
+    return response.status === 204 ? undefined : await response.json()
+  } catch (error) {
+    if (signal?.aborted || (!write && !(error instanceof TypeError))) throw error
+    sessionEvents.dispatchEvent(new Event('network-failed'))
+    throw new NetworkError(write)
+  }
 }
 
 export const dashboard = (signal?: AbortSignal) =>

@@ -26,6 +26,8 @@ export const en = {
       gone: 'This page is no longer available.',
       rate: 'Too many requests. Wait a minute and try again.',
       network: 'Check your internet connection and try again.',
+      uncertain:
+        'The server may have saved your change. Refresh and check the record before trying again.',
       unknown: 'Something went wrong. Please try again.',
     },
   },
@@ -73,6 +75,8 @@ export const en = {
     invalidGuest: 'Enter a display name of 1 to 64 characters.',
     invalid: 'Check your entries. If the problem persists, refresh the page.',
     failure: 'Could not reach the account service. Check your connection and try again.',
+    uncertain:
+      'The account service may have processed your request. Check your account status before trying again.',
   },
   claim: {
     invitation: 'Personal invitation',
@@ -118,6 +122,8 @@ export const vi: typeof en = {
       gone: 'Trang này không còn khả dụng.',
       rate: 'Quá nhiều yêu cầu. Đợi một phút rồi thử lại.',
       network: 'Kiểm tra kết nối mạng rồi thử lại.',
+      uncertain:
+        'Máy chủ có thể đã lưu thay đổi. Hãy làm mới và kiểm tra dữ liệu trước khi thử lại.',
       unknown: 'Đã xảy ra lỗi. Vui lòng thử lại.',
     },
   },
@@ -167,6 +173,8 @@ export const vi: typeof en = {
     invalidGuest: 'Nhập tên hiển thị từ 1 đến 64 ký tự.',
     invalid: 'Kiểm tra lại thông tin. Nếu lỗi vẫn còn, hãy tải lại trang.',
     failure: 'Không kết nối được với dịch vụ tài khoản. Kiểm tra mạng rồi thử lại.',
+    uncertain:
+      'Dịch vụ tài khoản có thể đã xử lý yêu cầu. Hãy kiểm tra trạng thái tài khoản trước khi thử lại.',
   },
   claim: {
     invitation: 'Lời mời cá nhân',

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { groupApi } from './api'
+import { groupApi, isUncertainWrite } from './api'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -36,4 +36,17 @@ it('exposes stale-preview conflicts and handles missing latest snapshots', async
     status: 409,
     message: 'Refresh preview',
   })
+})
+
+it('reports a lost write response as uncertain and does not repeat the write', async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ token: 'csrf' }))
+    .mockRejectedValueOnce(new TypeError('Connection lost'))
+  vi.stubGlobal('fetch', fetch)
+  const error = await groupApi(3)
+    .remove(7)
+    .catch((reason) => reason)
+  expect(isUncertainWrite(error)).toBe(true)
+  expect(fetch.mock.calls.map(([path]) => path)).toEqual(['/api/auth/csrf', '/groups/3/events/7'])
 })

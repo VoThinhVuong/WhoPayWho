@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ArrowLeft, LoaderCircle } from 'lucide-react'
 import { cva } from 'class-variance-authority'
 import { twMerge } from 'tailwind-merge'
+import { useConnection } from './connection'
 import './ui.css'
 
 type Content = { children?: ReactNode }
@@ -111,6 +112,8 @@ export function Avatar({ name }: { name: string }) {
 }
 export function Skeleton() {
   const { t } = useTranslation('shell')
+  const phase = useConnection()?.phase
+  if (phase === 'offline' || phase === 'failed') return null
   return (
     <div role="status" className="gp-skeleton">
       <span className="sr-only">{t('loading')}</span>

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import * as Modal from '@radix-ui/react-dialog'
 import { Button } from './ui'
+import { useConnection } from './connection'
 
 type Overlay = {
   children?: ReactNode
@@ -14,6 +15,7 @@ type Overlay = {
 function Surface({ open, title, onClose, busy, children, sheet }: Overlay & { sheet?: boolean }) {
   const { t } = useTranslation('shell')
   const restore = useRef<HTMLElement | null>(null)
+  const verifying = useConnection()?.privateHidden
   return (
     <Modal.Root
       open={open}
@@ -22,10 +24,14 @@ function Surface({ open, title, onClose, busy, children, sheet }: Overlay & { sh
       }}
     >
       <Modal.Portal>
-        <Modal.Overlay className="gp-scrim" />
+        <Modal.Overlay
+          className="gp-scrim"
+          style={verifying ? { visibility: 'hidden' } : undefined}
+        />
         <Modal.Content
           aria-describedby={undefined}
           className={'gp-theme gp-modal' + (sheet ? ' gp-sheet' : '')}
+          style={verifying ? { visibility: 'hidden' } : undefined}
           onOpenAutoFocus={() => {
             restore.current = document.activeElement as HTMLElement
           }}

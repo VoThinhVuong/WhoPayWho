@@ -1,10 +1,14 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import App from './App'
 import { queryClient, setSession } from '@/shared/queries'
 
-afterEach(() => queryClient.clear())
+afterEach(() => {
+  queryClient.clear()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
 vi.mock('@/features/dashboard/Dashboard', () => ({ default: () => <h1>Dashboard</h1> }))
 vi.mock('@/features/claims/ClaimPage', () => ({ default: () => <h1>Join group</h1> }))
 vi.mock('@/features/settlements/SettlementPage', () => ({
@@ -33,6 +37,50 @@ it.each([
     </MemoryRouter>,
   )
   expect(await screen.findByRole('heading', { name: heading })).toBeVisible()
+})
+
+it('keeps a cold offline route and checks account then group on reconnection', async () => {
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  const requests: string[] = []
+  vi.stubGlobal('fetch', async (path: string) => {
+    requests.push(path)
+    if (path === '/api/auth/me') return Response.json({ id: 3, name: 'An', kind: 'Registered' })
+    if (path === '/groups/9') return Response.json({ id: 9 })
+    throw new Error('Unexpected request ' + path)
+  })
+  render(
+    <MemoryRouter initialEntries={['/g/9/settle/latest']}>
+      <App />
+    </MemoryRouter>,
+  )
+  expect(screen.getByRole('alert')).toHaveTextContent('offline')
+  expect(screen.queryByRole('heading', { name: 'Account' })).toBeNull()
+  expect(requests).toEqual([])
+  online.mockReturnValue(true)
+  act(() => window.dispatchEvent(new Event('online')))
+  expect(await screen.findByRole('heading', { name: 'Settlement' })).toBeVisible()
+  expect(requests.slice(0, 2)).toEqual(['/api/auth/me', '/groups/9'])
+})
+
+it('checks the returning tab and evacuates the old account’s group cache', async () => {
+  const oldKey = ['groups', 1, '9', 'detail']
+  setSession({ id: 1, name: 'Old', kind: 'Registered' })
+  queryClient.setQueryData(oldKey, { id: 9 })
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path === '/api/auth/me') return Response.json({ id: 2, name: 'New', kind: 'Registered' })
+    if (path === '/groups/9') return new Response(null, { status: 404 })
+    throw new Error('Unexpected request ' + path)
+  })
+  render(
+    <MemoryRouter initialEntries={['/g/9/settle/latest']}>
+      <App />
+    </MemoryRouter>,
+  )
+  expect(await screen.findByRole('heading', { name: 'Settlement' })).toBeVisible()
+  act(() => window.dispatchEvent(new Event('focus')))
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Settlement' })).toBeNull())
+  expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeVisible()
+  expect(queryClient.getQueryData(oldKey)).toBeUndefined()
 })
 
 it.each([

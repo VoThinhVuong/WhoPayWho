@@ -1,6 +1,16 @@
 import { QueryClient, useQuery } from '@tanstack/react-query'
-import { ApiError, call, dashboard, groupApi, groups, sessionEvents } from './api'
+import {
+  ApiError,
+  call,
+  canRefreshServerData,
+  dashboard,
+  groupApi,
+  groups,
+  invalidateSessionRequests,
+  sessionEvents,
+} from './api'
 import type { components } from './contracts'
+import { usePrivateReadsAllowed } from './connection'
 
 export type Session = { id: number; name: string; kind: 'Guest' | 'Registered' }
 type Id = number | string
@@ -10,7 +20,13 @@ sessionEvents.addEventListener('expired', () => setSession(null))
 
 export const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { retry: false, staleTime: 15000, refetchOnWindowFocus: 'always' },
+    queries: {
+      retry: false,
+      staleTime: 15000,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+      networkMode: 'always',
+    },
     mutations: { retry: false, networkMode: 'always' },
   },
 })
@@ -20,15 +36,24 @@ export function clearSession() {
 }
 export function setSession(account: Session | null) {
   void queryClient.cancelQueries()
-  queryClient.removeQueries({ queryKey: ['groups'] })
-  queryClient.getMutationCache().clear()
+  clearPrivateData()
   queryClient.setQueryData(sessionKey, account)
 }
 
-export function useAccount() {
-  return useQuery({
+function privateQuery(query: { queryKey: readonly unknown[] }) {
+  return query.queryKey[0] === 'groups' || query.queryKey[0] === 'event-preview'
+}
+
+function clearPrivateData() {
+  invalidateSessionRequests()
+  queryClient.removeQueries({ predicate: privateQuery })
+  queryClient.getMutationCache().clear()
+}
+
+function accountOptions() {
+  return {
     queryKey: sessionKey,
-    queryFn: async ({ signal }) => {
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
       let account: Session | null
       try {
         account = await call<Session>('/api/auth/me', 'GET', undefined, signal)
@@ -38,22 +63,44 @@ export function useAccount() {
       }
       const previous = queryClient.getQueryData<Session | null>(sessionKey)
       if (!signal.aborted && previous?.id !== account?.id) {
-        queryClient.removeQueries({ queryKey: ['groups'] })
-        queryClient.getMutationCache().clear()
+        await queryClient.cancelQueries({ predicate: privateQuery })
+        if (!signal.aborted) clearPrivateData()
       }
       return account
     },
+  }
+}
+
+export function useAccount() {
+  const enabled = usePrivateReadsAllowed()
+  return useQuery({ ...accountOptions(), enabled, refetchOnMount: false, staleTime: Infinity })
+}
+
+export function verifyAccount() {
+  return queryClient.fetchQuery({ ...accountOptions(), staleTime: 0 })
+}
+
+export async function verifyGroup(account: Session, groupId: string) {
+  await queryClient.fetchQuery({
+    queryKey: ['groups', account.id, groupId, 'detail'],
+    queryFn: ({ signal }) => groupApi(groupId, signal).detail(),
+    staleTime: 0,
   })
 }
 
 export async function refreshGroups() {
-  await queryClient.invalidateQueries({ queryKey: ['groups'] })
+  await queryClient.invalidateQueries({
+    queryKey: ['groups'],
+    refetchType: canRefreshServerData() ? 'active' : 'none',
+  })
 }
 
 export function evictGroup(id: Id) {
-  queryClient.removeQueries({
-    predicate: (q) => q.queryKey[0] === 'groups' && q.queryKey[2] === String(id),
-  })
+  const filters = {
+    predicate: (q) => privateQuery(q) && q.queryKey[2] === String(id),
+  } satisfies Parameters<typeof queryClient.removeQueries>[0]
+  void queryClient.cancelQueries(filters)
+  queryClient.removeQueries(filters)
 }
 
 function usePrivate<T>(
@@ -64,9 +111,10 @@ function usePrivate<T>(
   staleTime?: number,
 ) {
   const { data: account } = useAccount()
+  const allowed = usePrivateReadsAllowed()
   return useQuery({
     queryKey: ['groups', account?.id, ...key],
-    enabled: !!account && enabled,
+    enabled: !!account && enabled && allowed,
     refetchOnMount: fresh ? 'always' : true,
     ...(staleTime !== undefined && { staleTime }),
     queryFn: ({ signal }) => load(signal),

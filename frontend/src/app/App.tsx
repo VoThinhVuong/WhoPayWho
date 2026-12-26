@@ -32,6 +32,7 @@ const Dashboard = lazy(() => import('@/features/dashboard/Dashboard'))
 const EventEditorPage = lazy(() => import('@/features/events/EventEditorPage'))
 const EventDetailPage = lazy(() => import('@/features/events/EventDetailPage'))
 const GroupPage = lazy(() => import('@/features/group/GroupPage'))
+const SettlementPage = lazy(() => import('@/features/settlements/SettlementPage'))
 const MembersPage = lazy(() => import('@/features/members/MembersPage'))
 const GroupSettings = lazy(() => import('@/features/settings/GroupSettings'))
 const ClaimPage = lazy(() => import('@/features/claims/ClaimPage'))
@@ -169,7 +170,8 @@ function LegacyInvite() {
 }
 export default function App() {
   const { t } = useTranslation('shell')
-  const eventPage = useLocation().pathname.includes('/events/')
+  const { pathname } = useLocation()
+  const hasActionBar = pathname.includes('/events/') || pathname.includes('/settle')
   return (
     <QueryClientProvider client={queryClient}>
       <Suspense
@@ -198,6 +200,12 @@ export default function App() {
               />
               <Route path="members" element={<MembersPage />} />
               <Route path="settings" element={<GroupSettings />} />
+              <Route path="settle" caseSensitive element={<SettlementPage />}>
+                <Route index element={null} />
+                <Route path="current/Direct" caseSensitive element={null} />
+                <Route path="current/Simplified" caseSensitive element={null} />
+                <Route path="latest" caseSensitive element={null} />
+              </Route>
             </Route>
           </Route>
           <Route path="*" element={<Navigate replace to="/" />} />
@@ -205,7 +213,7 @@ export default function App() {
       </Suspense>
       <Toaster
         containerAriaLabel={t('notifications')}
-        position={eventPage ? 'top-center' : 'bottom-center'}
+        position={hasActionBar ? 'top-center' : 'bottom-center'}
         richColors
       />
     </QueryClientProvider>

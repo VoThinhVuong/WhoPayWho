@@ -83,7 +83,7 @@ public static class GoogleSignIn
 
     private static string Destination(string? value) => value is "/claim" or "/account" ||
         value != null && System.Text.RegularExpressions.Regex.IsMatch(value,
-            @"\A/g/[1-9][0-9]{0,9}(/settings|/members|/events/(new|[1-9][0-9]{0,9}(/edit|/duplicate)?))?\z")
+            @"\A/g/[1-9][0-9]{0,9}(/settings|/members|/events/(new|[1-9][0-9]{0,9}(/edit|/duplicate)?)|/settle(/latest|/current/(Direct|Simplified))?)?\z")
             ? value : "/";
     private static string Error(string? destination, string code) => $"{Destination(destination)}?googleError={code}";
 

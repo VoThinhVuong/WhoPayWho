@@ -135,9 +135,11 @@ public class GoogleSignInTests(PostgresFixture postgres) : IClassFixture<Postgre
 
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync("/api/auth/google", null)).StatusCode);
         Assert.Equal("/claim?googleError=cancelled", await Complete(await Start(), "error=access_denied"));
-        foreach (var path in new[] { "/account", "/g/1", "/g/123/members", "/g/123/settings" })
+        foreach (var path in new[] { "/account", "/g/1", "/g/123/members", "/g/123/settings",
+            "/g/123/settle", "/g/123/settle/latest", "/g/123/settle/current/Direct", "/g/123/settle/current/Simplified" })
             Assert.Equal(path + "?googleError=cancelled", await Complete(await Start(destination: path), "error=access_denied"));
-        foreach (var path in new[] { "//example.org", "/g/1/../account", "/g/1?return=https://example.org", "/g/1/unknown" })
+        foreach (var path in new[] { "//example.org", "/g/1/../account", "/g/1?return=https://example.org", "/g/1/unknown",
+            "/g/1/settle/current", "/g/1/settle/current/Other", "/g/1/settle/current/direct", "/g/1/settle/latest/extra" })
             Assert.Equal("/?googleError=cancelled", await Complete(await Start(destination: path), "error=access_denied"));
         var invalid = await Start();
         provider.Nonce = "wrong-nonce";

@@ -165,6 +165,149 @@ test('creator upgrades and a second browser claims a guest exactly once', async 
   }
 })
 
+test('settlement review and replacement across creator and member sessions', async ({
+  page,
+  browser,
+}) => {
+  const groupId = await create(page, 'Settlement ' + Date.now())
+  const home = baseURL + '/g/' + groupId
+  const settlement = home + '/settle'
+  const api = '/groups/' + groupId
+  const setUp = (p: Page) => p.getByRole('link', { name: 'Settle up', exact: true })
+  const finalise = page.getByRole('button', { name: 'Finalise', exact: true })
+  const dialog = page.getByRole('dialog')
+  const save = dialog.getByRole('button', { name: 'Save settlement' })
+  const members: { id: number; name: string }[] = await (
+    await page.request.get(api + '/members')
+  ).json()
+  const aliceId = members.find((m) => m.name === 'Alice')!.id
+  const bobId = members.find((m) => m.name === 'Bob')!.id
+  const chiId = members.find((m) => m.name === 'Chi')!.id
+  async function addEvent(session: Page, title: string, total: number, payer: number) {
+    const { token } = await (await session.request.get('/api/auth/csrf')).json()
+    const response = await session.request.post(api + '/events', {
+      headers: { 'X-CSRF-TOKEN': token },
+      data: {
+        title,
+        date: '2026-12-24',
+        total,
+        split: 'Equal',
+        payments: [{ memberId: payer, amount: total }],
+        participants: members.map(({ id }) => ({ memberId: id })),
+      },
+    })
+    expect(response.ok()).toBeTruthy()
+  }
+
+  await setUp(page).click()
+  await expect(page).toHaveURL(settlement + '/current/Simplified')
+  await expect(finalise).toBeDisabled()
+  await page.getByRole('link', { name: 'Latest saved' }).click()
+  await expect(page).toHaveURL(settlement + '/latest')
+  expect((await page.request.get(api + '/settlements/latest')).status()).toBe(204)
+  await page.goto(home)
+  await page.getByRole('link', { name: '3 members' }).click()
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: 'Bob' })
+    .getByRole('button', { name: 'Invite', exact: true })
+    .click()
+  const url = await page.getByLabel('Private link').inputValue()
+  const bob = await browser.newPage({
+    ignoreHTTPSErrors: true,
+    viewport: { width: 360, height: 800 },
+  })
+  try {
+    await bob.goto(url)
+    await bob.getByText('Sign in or continue as guest').click()
+    await guest(bob, 'Bob')
+    await bob.getByText('Join as Bob').click()
+    await expect(bob).toHaveURL(home)
+
+    await addEvent(page, 'Lunch', 900000, aliceId)
+    await addEvent(bob, 'Coffee', 120000, bobId)
+    await page.goto(home)
+    await setUp(page).click()
+    await expect(page).toHaveURL(settlement + '/current/Simplified')
+    await expect(page.getByText(/220\.000/)).toBeVisible()
+    await expect(page.getByText(/340\.000/)).toBeVisible()
+    await page.getByText('Included events (2)', { exact: true }).click()
+    await expect(page.getByText('Lunch', { exact: true })).toBeVisible()
+    await expect(page.getByText('Coffee', { exact: true })).toBeVisible()
+
+    await setUp(bob).click()
+    await expect(bob.getByText(/Bob \(You\) pays Alice/)).toBeVisible()
+    await expect(bob.getByRole('button', { name: 'Finalise', exact: true })).toHaveCount(0)
+    await bob.getByLabel('Mode').selectOption('Direct')
+    await expect(bob).toHaveURL(settlement + '/current/Direct')
+    await expect(bob.getByText(/300\.000/)).toBeVisible()
+    await expect(bob.getByText(/40\.000/)).toBeVisible()
+    await expect(page.getByLabel('Mode')).toHaveValue('Simplified')
+    await bob.getByRole('link', { name: 'Latest saved' }).click()
+    await expect(bob).toHaveURL(settlement + '/latest')
+    await bob.goBack()
+    await expect(bob.getByLabel('Mode')).toHaveValue('Direct')
+    await bob.locator('.gp-header select').selectOption('vi')
+    await expect(bob.getByRole('link', { name: 'Hiện tại' })).toBeVisible()
+    expect(await bob.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+
+    await page.getByLabel('Mode').selectOption('Direct')
+    await page.getByRole('link', { name: 'Manage events' }).click()
+    await expect(page).toHaveURL(home)
+    await setUp(page).click()
+    await expect(page).toHaveURL(settlement + '/current/Direct')
+    await page.getByLabel('Mode').selectOption('Simplified')
+    await finalise.click()
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+    expect((await page.request.get(api + '/settlements/latest')).status()).toBe(204)
+
+    await finalise.click()
+    await addEvent(bob, 'Taxi', 300000, chiId)
+    const conflict = page.waitForResponse((response) =>
+      response.url().endsWith(api + '/settlements/finalise'),
+    )
+    await save.click()
+    expect((await conflict).status()).toBe(409)
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByText('Included events (3)', { exact: true })).toBeVisible()
+    expect((await page.request.get(api + '/settlements/latest')).status()).toBe(204)
+
+    await finalise.click()
+    await save.click()
+    await expect(page).toHaveURL(settlement + '/latest')
+    const saved = await (await page.request.get(api + '/settlements/latest')).json()
+    expect(saved.preview.mode).toBe('Simplified')
+    expect(saved.preview.includedEventIds).toHaveLength(3)
+    await page.goto(home)
+    for (const title of ['Lunch', 'Coffee', 'Taxi'])
+      await expect(page.getByRole('checkbox', { name: title })).toBeChecked()
+    await setUp(page).click()
+    await expect(page).toHaveURL(settlement + '/latest')
+    await page.getByRole('link', { name: 'Current' }).click()
+    await expect(finalise).toBeDisabled()
+
+    await addEvent(bob, 'Train', 300000, chiId)
+    await page.goto(home)
+    await setUp(page).click()
+    await expect(page).toHaveURL(settlement + '/current/Simplified')
+    await expect(page.getByText(/100\.000/)).toHaveCount(2)
+    await page.getByRole('link', { name: 'Latest saved' }).click()
+    await expect(page.getByText('Included events (3)', { exact: true })).toBeVisible()
+    await page.getByRole('link', { name: 'Current' }).click()
+    await page.getByLabel('Mode').selectOption('Direct')
+    await finalise.click()
+    await expect(dialog).toContainText(/replace/i)
+    await save.click()
+    await expect(page).toHaveURL(settlement + '/latest')
+    const replacement = await (await page.request.get(api + '/settlements/latest')).json()
+    expect(replacement.preview.mode).toBe('Direct')
+    expect(replacement.events.map((event: { title: string }) => event.title)).toEqual(['Train'])
+    await expect(page.getByText('Included events (1)', { exact: true })).toBeVisible()
+  } finally {
+    await bob.close()
+  }
+})
+
 test('guest creator refreshes events, reopens a checked event, switches languages and deletes the group', async ({
   page,
 }) => {

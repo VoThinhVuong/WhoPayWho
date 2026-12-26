@@ -25,7 +25,8 @@ Use vite-plugin-pwa for installation, static assets, offline fallback and update
 1. Authentication foundation and 1.1 repository restructuring are complete. Keep the application local.
 2. Milestones 1.2 through 1.4 are complete. React and Vite power the frontend. Playful Social is the chosen design for all screens.
 3. [Milestone 2](../lessons/02-authorization.md) is complete. Group routes enforce membership. Milestone 3 delivers the [dashboard and group screens](milestone-3-implementation.md). Milestones 4–6 cover event entry, settlements and balance explanations.
-4. Milestones 7–9 cover PWA support, end-to-end verification and deployment.
+4. [Milestone 6.5](milestone-6-5-implementation.md) adds exact settlement optimization and payment explanations for groups of up to 20 members.
+5. [Milestone 7](milestone-7-implementation.md) covers installation, offline recovery and app updates. Milestones 8 and 9 cover end-to-end verification and deployment.
 
 Implemented in Milestones 2.1 through 2.4 — [Guest accounts, Google sign-in and membership claims](guest-accounts-and-claims.md).
 See the [Milestone 2 implementation plan](milestone-2-implementation.md) for dependencies and release checks.

@@ -12,3 +12,8 @@ export function returnPath(value: string) {
     ? value
     : '/'
 }
+
+export const shellNavigations = [
+  new RegExp(destination.source.replace(/\$$/, '\\/?(?:\\?.*)?$')),
+  /^\/(?:my-groups\/?|invites\/[1-9]\d{0,9}\/?|preview\/social\/?)?(?:\?.*)?$/,
+]

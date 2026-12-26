@@ -4,6 +4,8 @@ import { build } from 'vite'
 
 // Library mode embeds font assets. Bundle only sample screens for file:// review.
 const result = await build({
+  envFile: false,
+  mode: 'review',
   define: { 'process.env.NODE_ENV': JSON.stringify('production') },
   build: {
     write: false,

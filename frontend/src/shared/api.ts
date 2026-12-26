@@ -103,7 +103,7 @@ export function groupApi(id: number | string, signal?: AbortSignal) {
       }),
     balances: () => call<Schema['BalanceResponse'][]>(root + '/balances', 'GET', undefined, signal),
     explanation: (member: number, mode: Mode) =>
-      call<Schema['ExplanationResponse']>(
+      call<Schema['LiveExplanationResponse']>(
         root + '/members/' + member + '/explanation?mode=' + mode,
         'GET',
         undefined,

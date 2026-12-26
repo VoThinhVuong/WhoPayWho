@@ -78,8 +78,8 @@ export function useGroups(enabled = true) {
 export function useDashboard() {
   return usePrivate(['dashboard'], dashboard)
 }
-export function useGroup(id: Id) {
-  return usePrivate([String(id), 'detail'], (s) => groupApi(id, s).detail())
+export function useGroup(id: Id, enabled = true) {
+  return usePrivate([String(id), 'detail'], (s) => groupApi(id, s).detail(), enabled)
 }
 export function useMembers(id: Id, fresh = false) {
   return usePrivate([String(id), 'members'], (s) => groupApi(id, s).members(), true, fresh)
@@ -103,6 +103,21 @@ export function useSettlement(groupId: string, mode: 'Direct' | 'Simplified', en
   return usePrivate(
     [groupId, 'settlements', 'preview', mode],
     (signal) => groupApi(groupId, signal).transfers(mode),
+    enabled,
+    true,
+    0,
+  )
+}
+
+export function useCurrentExplanation(
+  groupId: string,
+  mode: 'Direct' | 'Simplified',
+  memberId: string,
+  enabled = true,
+) {
+  return usePrivate(
+    [groupId, 'breakdown', 'current', mode, memberId],
+    (signal) => groupApi(groupId, signal).explanation(Number(memberId), mode),
     enabled,
     true,
     0,

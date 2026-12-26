@@ -68,6 +68,10 @@ it('mixes checked and unchecked events by date and ID and distinguishes a person
   await i18n.changeLanguage('en')
   mount(false)
   expect(screen.getByText('Your net balance is zero')).toBeVisible()
+  expect(screen.getByRole('link', { name: 'See breakdown' })).toHaveAttribute(
+    'href',
+    '/g/7/breakdown/current/Simplified/3',
+  )
   expect(screen.getByRole('link', { name: 'Settle up' })).toHaveAttribute('href', '/g/7/settle')
   expect(screen.queryByRole('checkbox')).toBeNull()
   expect(screen.queryByRole('link', { name: 'Group settings' })).toBeNull()

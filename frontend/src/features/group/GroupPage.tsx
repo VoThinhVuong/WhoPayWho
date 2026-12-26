@@ -1,17 +1,18 @@
 import { Link, useLocation, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { ArrowRight, ChevronRight, Plus, Settings, UserPlus } from 'lucide-react'
-import { toast } from 'sonner'
 import { errorMessage } from '@/shared/i18n'
 import { refreshGroups, useGroup, useMembers, useEvents, useBalances } from '@/shared/queries'
 import { AmountCard, Avatar, Button, EmptyState, Money, PageHeader, Skeleton } from '@/shared/ui'
 import { useAccounting } from '../events/useAccounting'
+import { currentBreakdownPath, isMode } from '../breakdown/model'
+import { rememberBreakdownOrigin, useBreakdownScrollRestore } from '../breakdown/navigation'
 import '../events/editorTranslations'
 import './group.css'
 
 export default function GroupPage() {
   const { groupId = '' } = useParams()
-  const { state } = useLocation()
+  const { key, state } = useLocation()
   const { t, i18n } = useTranslation('shell')
   const detail = useGroup(groupId),
     people = useMembers(groupId),
@@ -19,6 +20,9 @@ export default function GroupPage() {
     balances = useBalances(groupId)
   const accounting = useAccounting(groupId)
   const error = detail.error || people.error || events.error || balances.error
+  useBreakdownScrollRestore(
+    !!detail.data && !!people.data && !!events.data && !!balances.data && !error,
+  )
   if (error)
     return (
       <>
@@ -50,7 +54,6 @@ export default function GroupPage() {
       String(m.id) === String(group.myMembershipId) ? t('you') : m.name,
     ]),
   )
-  const soon = (action: string) => toast(t('soon', { action: t(action) }))
   const dateFormat = new Intl.DateTimeFormat(i18n.language === 'vi' ? 'vi-VN' : 'en-US', {
     dateStyle: 'medium',
     timeZone: 'UTC',
@@ -92,10 +95,19 @@ export default function GroupPage() {
           <AmountCard label={t(label)}>
             {balance !== 0 && <Money amount={Math.abs(balance)} currency={group.currency} />}
             <div>
-              <Button variant="ghost" onClick={() => soon('breakdown')}>
+              <Link
+                className="gp-btn gp-ghost"
+                to={currentBreakdownPath(
+                  groupId,
+                  isMode(group.mode) ? group.mode : 'Simplified',
+                  group.myMembershipId,
+                )}
+                state={{ breakdownOrigin: groupUrl }}
+                onClick={(event) => rememberBreakdownOrigin(event, key)}
+              >
                 {t('breakdown')}
                 <ArrowRight size={16} />
-              </Button>
+              </Link>
             </div>
           </AmountCard>
           <div className="event-actions">

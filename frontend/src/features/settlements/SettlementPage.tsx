@@ -9,7 +9,7 @@ import {
   useNavigate,
   useParams,
 } from 'react-router'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { ApiError, groupApi } from '@/shared/api'
 import type { components } from '@/shared/contracts'
 import { Dialog } from '@/shared/dialog'
@@ -23,6 +23,9 @@ import {
   useSettlement,
 } from '@/shared/queries'
 import { Button, EmptyState, Money, PageHeader, Skeleton } from '@/shared/ui'
+import { currentBreakdownPath, savedBreakdownPath, snapshotIdentity } from '../breakdown/model'
+import { rememberBreakdownOrigin, useBreakdownScrollRestore } from '../breakdown/navigation'
+import '../breakdown/breakdownTranslations'
 import './settlementTranslations'
 import './settlements.css'
 
@@ -43,6 +46,7 @@ function Result({
   members,
   events,
   viewer,
+  breakdown,
   manage,
   includedEventsOpen,
   onIncludedEventsToggle,
@@ -51,11 +55,32 @@ function Result({
   members: Schema['Member'][]
   events: EventSummary[]
   viewer: Group['myMembershipId']
+  breakdown: { groupId: string; mode: Mode; snapshot?: ReturnType<typeof snapshotIdentity> }
   manage?: { path: string; currentPath: string }
   includedEventsOpen?: boolean
   onIncludedEventsToggle?: (open: boolean) => void
 }) {
-  const { t, i18n } = useTranslation('settlements')
+  const { t, i18n } = useTranslation(['settlements', 'breakdown'])
+  const { key, pathname } = useLocation()
+  useBreakdownScrollRestore(true)
+  const memberPath = (id: number | string) =>
+    breakdown.snapshot
+      ? savedBreakdownPath(breakdown.groupId, id)
+      : currentBreakdownPath(breakdown.groupId, breakdown.mode, id)
+  const memberState = {
+    breakdownOrigin: pathname,
+    mode: breakdown.mode,
+    snapshot: breakdown.snapshot,
+  }
+  const memberLink = (id: number | string) => (
+    <Link
+      to={memberPath(id)}
+      state={memberState}
+      onClick={(event) => rememberBreakdownOrigin(event, key)}
+    >
+      {name(id)}
+    </Link>
+  )
   const names = new Map(members.map((member) => [String(member.id), member.name]))
   const name = (id: number | string) => {
     const label = names.get(String(id)) ?? t('unknown', { id })
@@ -71,7 +96,13 @@ function Result({
             <ol>
               {preview.transfers.map(({ fromId, toId, amount }) => (
                 <li key={`${fromId}:${toId}`}>
-                  <span>{t('direction', { from: name(fromId), to: name(toId) })}</span>
+                  <span>
+                    <Trans
+                      t={t}
+                      i18nKey="directionLinks"
+                      components={{ sender: memberLink(fromId), recipient: memberLink(toId) }}
+                    />
+                  </span>
                   <Money amount={amount} currency={preview.currency} />
                 </li>
               ))}
@@ -80,6 +111,13 @@ function Result({
             <EmptyState>{t(events.length ? 'emptyTransfers' : 'emptyCurrent')}</EmptyState>
           )}
           {preview.mode === 'Direct' && preview.note && <p>{t('directNote')}</p>}
+          <Link
+            to={memberPath(viewer)}
+            state={memberState}
+            onClick={(event) => rememberBreakdownOrigin(event, key)}
+          >
+            {t('breakdown:mine')}
+          </Link>
         </section>
         <details
           className="st-card"
@@ -175,9 +213,13 @@ function BareEntry({ groupId, mode }: { groupId: string; mode: Mode }) {
 }
 
 function SavedResult({
+  groupId,
+  currentMode,
   snapshot,
   viewer,
 }: {
+  groupId: string
+  currentMode: Mode
   snapshot: Schema['SettlementSnapshot']
   viewer: Group['myMembershipId']
 }) {
@@ -198,6 +240,7 @@ function SavedResult({
       </p>
       <Result
         preview={preview}
+        breakdown={{ groupId, mode: currentMode, snapshot: snapshotIdentity(snapshot) }}
         viewer={viewer}
         members={snapshot.explanations.map((explanation) => explanation.member)}
         events={snapshot.events}
@@ -310,7 +353,12 @@ function ReviewFlow({
         ) : latest.data !== undefined ? (
           <>
             {latest.data ? (
-              <SavedResult snapshot={latest.data} viewer={group.myMembershipId} />
+              <SavedResult
+                groupId={groupId}
+                currentMode={mode}
+                snapshot={latest.data}
+                viewer={group.myMembershipId}
+              />
             ) : latest.isFetching ? (
               <Skeleton />
             ) : (
@@ -358,6 +406,7 @@ function ReviewFlow({
             <>
               <Result
                 preview={data}
+                breakdown={{ groupId, mode }}
                 members={data.members}
                 events={data.includedEvents}
                 viewer={group.myMembershipId}

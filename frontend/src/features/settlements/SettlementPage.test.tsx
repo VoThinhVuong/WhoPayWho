@@ -1,4 +1,4 @@
-﻿import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { onlineManager, QueryClientProvider } from '@tanstack/react-query'
@@ -116,8 +116,14 @@ it('selects a fresh current preview from the bare route and shows refunds and me
   const { requests } = mount('/g/7/settle', {
     group: { ...group, mode: 'Direct', isCreator: false },
   })
-  expect(await screen.findByText('Bob (You) pays Alice')).toBeVisible()
-  expect(screen.getByText('Placeholder Chi pays Alice')).toBeVisible()
+  expect(await screen.findByRole('link', { name: 'Bob (You)' }, { timeout: 5000 })).toHaveAttribute(
+    'href',
+    '/g/7/breakdown/current/Direct/9',
+  )
+  expect(screen.getByRole('link', { name: 'Placeholder Chi' })).toHaveAttribute(
+    'href',
+    '/g/7/breakdown/current/Direct/11',
+  )
   expect(screen.getByText('$2.25')).toBeVisible()
   expect(screen.getByLabelText('Current URL')).toHaveTextContent('/g/7/settle/current/Direct')
   expect(screen.getByText(/a fixed matching order/)).toBeVisible()
@@ -130,7 +136,7 @@ it('selects a fresh current preview from the bare route and shows refunds and me
   await waitFor(() =>
     expect(screen.getByLabelText('Current URL')).toHaveTextContent('/current/Simplified'),
   )
-  expect(await screen.findByText('Bob (You) pays Alice')).toBeVisible()
+  expect(await screen.findByRole('link', { name: 'Bob (You)' })).toBeVisible()
   expect(screen.queryByText(/a fixed matching order/)).toBeNull()
 })
 
@@ -170,7 +176,10 @@ it('routes an empty preview to the saved result and uses saved names, events and
     preview: (mode) => Response.json(preview(mode, false)),
     latest: () => Response.json(snapshot('Direct')),
   })
-  expect(await screen.findByText('Saved Bob (You) pays Saved Alice')).toBeVisible()
+  expect(await screen.findByRole('link', { name: 'Saved Bob (You)' })).toHaveAttribute(
+    'href',
+    '/g/7/breakdown/latest/9',
+  )
   expect(screen.getByText('Mode: Direct')).toBeVisible()
   expect(screen.getByLabelText('Current URL')).toHaveTextContent('/g/7/settle/latest')
   expect(screen.queryByLabelText('Mode')).toBeNull()
@@ -239,7 +248,7 @@ it('cancels without writing and can save a reviewed nonempty preview with zero t
 it('closes confirmation when the preview refreshes with a different version', async () => {
   const user = userEvent.setup()
   const { writes } = mount('/g/7/settle/current/Simplified')
-  await screen.findByText('Bob (You) pays Alice')
+  await screen.findByRole('link', { name: 'Bob (You)' })
   await user.click(screen.getByRole('button', { name: 'Finalise' }))
   expect(screen.getByRole('dialog')).toBeVisible()
   act(() => {
@@ -258,7 +267,7 @@ it('refreshes a stale conflict and requires the creator to review again', async 
   const { writes, requests } = mount('/g/7/settle/current/Simplified', {
     finalise: () => new Response(null, { status: 409 }),
   })
-  await screen.findByText('Bob (You) pays Alice')
+  await screen.findByRole('link', { name: 'Bob (You)' })
   await user.click(screen.getByRole('button', { name: 'Finalise' }))
   await user.click(screen.getByRole('button', { name: 'Save settlement' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('The preview changed')
@@ -273,14 +282,14 @@ it('requires checking the latest result after an uncertain failure and never res
     finalise: () => new Response(null, { status: 503 }),
     latest: () => Response.json(snapshot()),
   })
-  await screen.findByText('Bob (You) pays Alice')
+  await screen.findByRole('link', { name: 'Bob (You)' })
   await user.click(screen.getByRole('button', { name: 'Finalise' }))
   await user.click(screen.getByRole('button', { name: 'Save settlement' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Check Latest saved')
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(screen.getByRole('button', { name: 'Finalise' })).toBeDisabled()
   await user.click(screen.getByRole('link', { name: 'Latest saved' }))
-  expect(await screen.findByText('Saved Bob (You) pays Saved Alice')).toBeVisible()
+  expect(await screen.findByRole('link', { name: 'Saved Bob (You)' })).toBeVisible()
   await user.click(await screen.findByRole('button', { name: 'I checked the latest saved result' }))
   await user.click(screen.getByRole('link', { name: 'Current' }))
   await waitFor(() => expect(screen.getByRole('button', { name: 'Finalise' })).toBeEnabled())
@@ -290,7 +299,7 @@ it('requires checking the latest result after an uncertain failure and never res
 it('disables confirmation when the browser goes offline', async () => {
   const user = userEvent.setup()
   const { writes } = mount('/g/7/settle/current/Simplified')
-  await screen.findByText('Bob (You) pays Alice')
+  await screen.findByRole('link', { name: 'Bob (You)' })
   await user.click(screen.getByRole('button', { name: 'Finalise' }))
   act(() => onlineManager.setOnline(false))
   const dialog = screen.getByRole('dialog')

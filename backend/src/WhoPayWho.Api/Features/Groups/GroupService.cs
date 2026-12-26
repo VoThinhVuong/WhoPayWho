@@ -33,6 +33,7 @@ public sealed class GroupService(AppDbContext db) : IGroupService
         var creator = new MembershipRow { UserId = userId, Name = name };
         group.Memberships.Add(creator);
         var names = await ValidateNames(request.MemberNames ?? [], ct, creatorName: name);
+        RequireCapacity(1 + names.Length);
         group.Memberships.AddRange(names.Select(Placeholder));
         db.Groups.Add(group);
         // One SaveChanges inserts the entire graph atomically, including the new placeholder users.
@@ -42,6 +43,12 @@ public sealed class GroupService(AppDbContext db) : IGroupService
 
     private static MembershipRow Placeholder(string name) =>
         new() { Name = name, User = new UserRow { Name = name } };
+
+    private static void RequireCapacity(long count)
+    {
+        if (count > int.MaxValue || !GroupCapacity.Allows((int)count))
+            throw new ConflictException(GroupCapacity.Message, GroupCapacity.ErrorCode);
+    }
 
     // Use the same ICU collation as the unique index, even for names in a not-yet-saved group.
     // WITH ORDINALITY keeps input indices stable when the caller included blank entries.
@@ -93,6 +100,8 @@ public sealed class GroupService(AppDbContext db) : IGroupService
     {
         var requested = await ValidateNames(names, ct, groupId);
         if (requested.Length == 0) throw new DomainException("Name is required.");
+        var count = await db.Memberships.CountAsync(m => m.GroupId == groupId, ct);
+        RequireCapacity((long)count + requested.Length);
         var group = await db.Groups.SingleAsync(g => g.Id == groupId, ct);
         var members = requested.Select(Placeholder).ToList();
         group.Memberships.AddRange(members);

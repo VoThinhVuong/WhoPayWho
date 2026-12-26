@@ -26,6 +26,7 @@ public record Book(IReadOnlyList<Group> Groups)
         var group = FindGroup(groupName);
         if (group.Members.Any(m => SameName(m.Name, name)))
             throw new DomainException($"A member named '{name}' already exists in '{group.Name}'.");
+        GroupCapacity.Validate(group.Members.Count + 1);
         var id = group.Members.Count == 0 ? 1 : group.Members.Max(m => m.Id) + 1;
         return Replace(group with { Members = [.. group.Members, new Member(id, name)] });
     }

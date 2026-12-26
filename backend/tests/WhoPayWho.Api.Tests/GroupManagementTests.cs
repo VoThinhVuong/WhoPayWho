@@ -70,6 +70,56 @@ public class GroupManagementTests(PostgresFixture postgres) : IClassFixture<Post
 
     private record Invitation(string Token);
 
+    [Fact]
+    public async Task Capacity_counts_members_and_serializes_additions_to_the_last_place()
+    {
+        await using var app = App();
+        using var owner = app.CreateClient();
+        using var friend = app.CreateClient();
+        await owner.RegisterAsync("CapacityOwner");
+        var accountId = await friend.RegisterAsync("CapacityFriend");
+        await using var db = postgres.NewContext();
+
+        static async Task AtCapacity(HttpResponseMessage response)
+        {
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal("group_member_limit", problem.GetProperty("code").GetString());
+        }
+
+        var names = Enumerable.Range(1, 20).Select(i => $"Person {i}").ToArray();
+        var initialUserCount = await db.Users.CountAsync();
+        await AtCapacity(await owner.PostAsJsonAsync("/groups", new { name = "Overflow trip", memberNames = names }));
+        Assert.Equal(initialUserCount, await db.Users.CountAsync());
+        Assert.Empty((await owner.GetFromJsonAsync<GroupResponse[]>("/groups"))!);
+
+        var full = await New(owner, [.. names.Take(19), " ", ""]);
+        var fullPath = $"/groups/{full.Id}";
+        var fullMembers = (await owner.GetFromJsonAsync<MemberResponse[]>(fullPath + "/members"))!;
+        Assert.Equal(20, fullMembers.Length);
+        var spot = fullMembers.First(m => m.IsPlaceholder);
+        var invite = await Read<Invitation>(await owner.PostAsync($"{fullPath}/claims/{spot.Id}", null));
+        (await friend.PostAsJsonAsync("/api/claims/pending", invite)).EnsureSuccessStatusCode();
+        var review = (await friend.GetFromJsonAsync<ClaimEndpoints.ClaimPreview>("/api/claims/pending"))!;
+        (await friend.PostAsJsonAsync("/api/claims/confirm",
+            new { accountId, review.ClaimId, review.ReviewVersion })).EnsureSuccessStatusCode();
+        Assert.Equal(20, (await friend.GetFromJsonAsync<MemberResponse[]>(fullPath + "/members"))!.Length);
+
+        var removable = fullMembers.Last(m => m.CanRemove);
+        (await owner.DeleteAsync($"{fullPath}/members/{removable.Id}")).EnsureSuccessStatusCode();
+        var batch = fullPath + "/members/batch";
+        Task<HttpResponseMessage> Add(params string[] members) => owner.PostAsJsonAsync(batch, new { names = members });
+        var userCount = await db.Users.CountAsync();
+        await AtCapacity(await Add("Overflow One", " ", "Overflow Two"));
+        Assert.Equal(userCount, await db.Users.CountAsync());
+
+        var contenders = await Task.WhenAll(Add("Last One", " "), Add("Last Two"));
+        Assert.Single(contenders, response => response.StatusCode == HttpStatusCode.Created);
+        await AtCapacity(Assert.Single(contenders, response => !response.IsSuccessStatusCode));
+        Assert.Equal(userCount + 1, await db.Users.CountAsync());
+        Assert.Equal(20, (await owner.GetFromJsonAsync<MemberResponse[]>(fullPath + "/members"))!.Length);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

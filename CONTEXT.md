@@ -4,6 +4,8 @@ Group members share costs during an outing and settle up afterward.
 
 ## Development
 
+Prefer concise command output. Filter or summarize results first and request more detail only when needed to verify something. Combine related commands in one call when practical.
+
 Use pnpm for all frontend work. Keep frontend/pnpm-lock.yaml as the single frontend lockfile. See the [deployment guide](lessons/deployment.md) for local Compose, Vercel and AWS. Keep progress labels and lesson references out of Git commit messages.
 
 Use Conventional Commits with the repository's existing scopes. Split work into focused, independently reviewable commits in dependency order. Keep related tests with each change and separate unrelated documentation or configuration changes.

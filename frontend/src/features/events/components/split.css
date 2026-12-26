@@ -1,0 +1,140 @@
+.ev-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.8rem;
+}
+.ev-split :is(fieldset, label) {
+  min-width: 0;
+}
+.ev-split :is(label, legend) {
+  font-weight: 700;
+}
+.ev-split p {
+  color: var(--muted);
+  font-size: 0.925rem;
+}
+.ev-split h3,
+.ev-participants legend {
+  font: 800 1.25rem/1.25 var(--display);
+}
+.ev-participants legend span {
+  padding: 3px 9px;
+  border-radius: 1rem;
+  background: var(--paper);
+  font:
+    700 0.9rem 'DM Sans Variable',
+    sans-serif;
+  white-space: nowrap;
+}
+.ev-participants .gp-ghost {
+  color: var(--accent);
+}
+.ev-participant {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 42%);
+  align-items: center;
+  gap: 0.5rem;
+  padding-block: 4px;
+  border-top: 1px dashed #29183e44;
+}
+.ev-participant label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 0.5rem;
+}
+.ev-participant label:only-child {
+  grid-column: span 2;
+}
+.ev-participant input[type='checkbox'] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+.ev-participant .gp-avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 0.875rem;
+}
+.ev-percentage,
+.ev-remainder {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 750;
+}
+.ev-remainder {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-block: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #bbf4d8;
+}
+.ev-remainder[data-over='true'] {
+  background: #ffbdb3;
+}
+.ev-split summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 10px;
+  font-weight: 750;
+  color: var(--accent);
+}
+.ev-split .ev-coverage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 65%);
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 8px;
+}
+.ev-item {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 10px;
+  border: 1px dashed var(--muted);
+  border-radius: 12px;
+}
+.ev-item > label:first-of-type,
+.ev-item-people,
+.ev-item > strong {
+  grid-column: 1/-1;
+}
+.ev-item-people div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ev-item-people button {
+  padding-inline: 5px;
+  color: var(--accent);
+  font-size: 0.9rem;
+}
+.ev-item-people label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--muted);
+  border-radius: 14px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.ev-item-people label:has(:checked) {
+  background: var(--paper);
+}
+.ev-item > button {
+  color: #952338;
+}
+.ev-split > button {
+  justify-self: start;
+}
+@media (max-width: 420px) {
+  .ev-participant label:not(:only-child) .gp-avatar {
+    display: none;
+  }
+}

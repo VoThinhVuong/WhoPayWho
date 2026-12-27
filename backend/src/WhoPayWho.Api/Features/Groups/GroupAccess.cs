@@ -14,15 +14,15 @@ internal static class GroupAccess
 {
     internal static string Revision(GroupRow group) => group.CalculationVersion.ToString(CultureInfo.InvariantCulture);
 
-    internal static Task<GroupRow?> Lock(AppDbContext db, int id, CancellationToken ct) =>
+    internal static Task<GroupRow?> Lock(AppDbContext db, Guid id, CancellationToken ct) =>
         db.Groups.FromSql($"SELECT * FROM groups WHERE id = {id} FOR UPDATE").SingleOrDefaultAsync(ct);
 
     internal static async ValueTask<object?> Invoke(EndpointFilterInvocationContext invocation, EndpointFilterDelegate next)
     {
         var http = invocation.HttpContext;
         var db = http.RequestServices.GetRequiredService<AppDbContext>();
-        var userId = int.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        var id = int.Parse(http.Request.RouteValues["groupId"]!.ToString()!);
+        var userId = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var id = Guid.Parse(http.Request.RouteValues["groupId"]!.ToString()!);
         var ct = http.RequestAborted;
         var read = HttpMethods.IsGet(http.Request.Method);
         // Split queries need a stable view. Writers lock the group before reading membership or inputs.

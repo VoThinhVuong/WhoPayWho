@@ -17,35 +17,35 @@ afterEach(() => {
 })
 
 function mount(creator: boolean, checked: boolean, fromBreakdown?: string, deleted = false) {
-  setSession({ id: 80, kind: 'Guest', name: 'An' })
-  const key = ['groups', 80, '7']
-  const group = { name: 'Trip', currency: 'USD', isCreator: creator, myMembershipId: 3 }
+  setSession({ id: '00000000-0000-4000-8000-000000000080', kind: 'Guest', name: 'An' })
+  const key = ['groups', '00000000-0000-4000-8000-000000000080', '00000000-0000-4000-8000-000000000007']
+  const group = { name: 'Trip', currency: 'USD', isCreator: creator, myMembershipId: '00000000-0000-4000-8000-000000000003' }
   const members = [
-    { id: 3, name: 'An' },
-    { id: 4, name: 'Chi' },
+    { id: '00000000-0000-4000-8000-000000000003', name: 'An' },
+    { id: '00000000-0000-4000-8000-000000000004', name: 'Chi' },
   ]
   const event = {
-    id: 8,
+    id: '00000000-0000-4000-8000-000000000008',
     title: 'Cafe',
     total: 120,
     groupRevision: 'current-revision',
     date: '2026-12-25',
     isAccountedFor: checked,
     split: 'Itemized',
-    itemization: { subtotal: 100, items: [{ memberId: 4, label: 'Tea', amount: 20 }] },
-    payments: [{ memberId: 3, amount: 120 }],
-    participants: [{ memberId: 3 }, { memberId: 4 }],
+    itemization: { subtotal: 100, items: [{ memberId: '00000000-0000-4000-8000-000000000004', label: 'Tea', amount: 20 }] },
+    payments: [{ memberId: '00000000-0000-4000-8000-000000000003', amount: 120 }],
+    participants: [{ memberId: '00000000-0000-4000-8000-000000000003' }, { memberId: '00000000-0000-4000-8000-000000000004' }],
     members: [
-      { memberId: 3, paid: 120, share: 48, net: 72 },
-      { memberId: 4, paid: 0, share: 72, net: -72 },
+      { memberId: '00000000-0000-4000-8000-000000000003', paid: 120, share: 48, net: 72 },
+      { memberId: '00000000-0000-4000-8000-000000000004', paid: 0, share: 72, net: -72 },
     ],
   }
   queryClient.setQueryData([...key, 'detail'], group)
   queryClient.setQueryData([...key, 'members'], members)
-  queryClient.setQueryData([...key, 'events', '8'], event)
+  queryClient.setQueryData([...key, 'events', '00000000-0000-4000-8000-000000000008'], event)
   const fetch = vi.fn(async (url: string, request: RequestInit) => {
     if (request.method === 'DELETE') return new Response(null, { status: 204 })
-    if (deleted && url.endsWith('/8')) return new Response(null, { status: 404 })
+    if (deleted && url.endsWith('/00000000-0000-4000-8000-000000000008')) return new Response(null, { status: 404 })
     if (url.includes('/explanation?')) {
       return Response.json({
         groupRevision: 'current-revision',
@@ -53,7 +53,7 @@ function mount(creator: boolean, checked: boolean, fromBreakdown?: string, delet
         events: [
           {
             ...event.members[1],
-            eventId: 8,
+            eventId: '00000000-0000-4000-8000-000000000008',
             title: event.title,
             date: event.date,
             runningBalance: -50,
@@ -66,7 +66,7 @@ function mount(creator: boolean, checked: boolean, fromBreakdown?: string, delet
         ? { token: 'csrf' }
         : url.endsWith('/members')
           ? members
-          : url.endsWith('/8')
+          : url.endsWith('/00000000-0000-4000-8000-000000000008')
             ? event
             : group,
     )
@@ -78,25 +78,25 @@ function mount(creator: boolean, checked: boolean, fromBreakdown?: string, delet
         initialEntries={
           fromBreakdown
             ? [
-                '/g/7/breakdown/current/Direct/4',
+                '/g/00000000-0000-4000-8000-000000000007/breakdown/current/Direct/00000000-0000-4000-8000-000000000004',
                 {
-                  pathname: '/g/7/events/8',
+                  pathname: '/g/00000000-0000-4000-8000-000000000007/events/00000000-0000-4000-8000-000000000008',
                   state: {
                     eventBreakdown: {
-                      groupId: '7',
-                      eventId: '8',
-                      memberId: '4',
+                      groupId: '00000000-0000-4000-8000-000000000007',
+                      eventId: '00000000-0000-4000-8000-000000000008',
+                      memberId: '00000000-0000-4000-8000-000000000004',
                       mode: 'Direct',
                       groupRevision: fromBreakdown,
                     },
                   },
                 },
               ]
-            : ['/g/7/events/8']
+            : ['/g/00000000-0000-4000-8000-000000000007/events/00000000-0000-4000-8000-000000000008']
         }
       >
         <Routes>
-          <Route path="/g/7/breakdown/current/Direct/4" element={<p>Member breakdown</p>} />
+          <Route path="/g/00000000-0000-4000-8000-000000000007/breakdown/current/Direct/00000000-0000-4000-8000-000000000004" element={<p>Member breakdown</p>} />
           <Route path="/g/:groupId/events/:eventId" element={<EventDetailPage />} />
           <Route path="/g/:groupId" element={<p>Group screen</p>} />
         </Routes>
@@ -126,7 +126,7 @@ it.each([
     expect(screen.queryByRole('heading', { name: 'Balance change for Chi' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Refresh breakdown' })).toHaveAttribute(
       'href',
-      '/g/7/breakdown/current/Direct/4',
+      '/g/00000000-0000-4000-8000-000000000007/breakdown/current/Direct/00000000-0000-4000-8000-000000000004',
     )
   },
 )
@@ -136,7 +136,7 @@ it('shows saved items, allows duplication and protects checked events for member
   expect(screen.getByText('Chi · Tea')).toBeVisible()
   expect(screen.getByRole('link', { name: 'Duplicate' })).toHaveAttribute(
     'href',
-    '/g/7/events/8/duplicate',
+    '/g/00000000-0000-4000-8000-000000000007/events/00000000-0000-4000-8000-000000000008/duplicate',
   )
   expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
@@ -156,7 +156,7 @@ it('requires creator confirmation to uncheck before editing', async () => {
 it('allows editing and only deletes on confirmation, returning to the group', async () => {
   const user = userEvent.setup()
   const fetch = mount(false, false)
-  expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/g/7/events/8/edit')
+  expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/g/00000000-0000-4000-8000-000000000007/events/00000000-0000-4000-8000-000000000008/edit')
   await user.click(screen.getByText('Delete'))
   const dialog = screen.getByRole('dialog')
   expect(dialog).toHaveTextContent('Cafe')
@@ -168,6 +168,6 @@ it('allows editing and only deletes on confirmation, returning to the group', as
   await user.click(screen.getByText('Delete event'))
   expect(await screen.findByText('Group screen')).toBeVisible()
   expect(fetch.mock.calls.filter(([, request]) => request.method === 'DELETE')).toEqual([
-    ['/groups/7/events/8', expect.anything()],
+    ['/groups/00000000-0000-4000-8000-000000000007/events/00000000-0000-4000-8000-000000000008', expect.anything()],
   ])
 })

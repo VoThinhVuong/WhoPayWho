@@ -17,13 +17,13 @@ export function CoverageEditor({ values, members, form }: EditorProps) {
             {name}
             <select
               aria-label={name}
-              value={coverage[id] || 0}
+              value={coverage[id] || ''}
               disabled={covering.has(id)}
               onChange={(e) =>
-                form.setValue('coverage', { ...coverage, [id]: Number(e.target.value) })
+                form.setValue('coverage', { ...coverage, [id]: String(e.target.value) })
               }
             >
-              <option value={0}>{t('own')}</option>
+              <option value="">{t('own')}</option>
               {members
                 .filter((m) => m.id !== id && !coverage[m.id])
                 .map((m) => (

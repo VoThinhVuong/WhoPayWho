@@ -60,8 +60,8 @@ export default function EventEditorPage({ mode }: { mode: Mode }) {
         source={source.data}
         sourceMissing={source.error instanceof ApiError && [403, 404].includes(source.error.status)}
         blocked={!!locked || !!error}
-        members={people.data.map((m) => ({ id: Number(m.id), name: m.name }))}
-        me={Number(group.data.myMembershipId)}
+        members={people.data.map((m) => ({ id: String(m.id), name: m.name }))}
+        me={String(group.data.myMembershipId)}
         currency={group.data.currency}
       />
     </div>
@@ -75,7 +75,7 @@ type Props = {
   sourceMissing: boolean
   blocked: boolean
   members: Member[]
-  me: number
+  me: string
   currency: string
 }
 function Editor({ group, mode, source, sourceMissing, blocked, members, me, currency }: Props) {
@@ -119,7 +119,7 @@ function Editor({ group, mode, source, sourceMissing, blocked, members, me, curr
   const save = useMutation({
     retry: false,
     mutationFn: (request: Schema['CreateEventRequest']) =>
-      groupApi(group).save(request, mode === 'edit' ? Number(source?.id) : undefined),
+      groupApi(group).save(request, mode === 'edit' ? String(source?.id) : undefined),
     onSuccess: () => navigate(back, { replace: true }),
     onSettled: async () => {
       await refreshGroups()
@@ -135,7 +135,7 @@ function Editor({ group, mode, source, sourceMissing, blocked, members, me, curr
     error instanceof ApiError
       ? (error.problem as Partial<Schema['EventValidationProblem']> | null)?.issues
       : null
-  const name = (id: unknown) => members.find((m) => m.id === Number(id))?.name
+  const name = (id: unknown) => members.find((m) => m.id === String(id))?.name
   function message(code: string, who?: string) {
     return (
       (who ? who + ' · ' : '') +

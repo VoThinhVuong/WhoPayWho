@@ -8,10 +8,10 @@ namespace WhoPayWho.Api.Features.Events;
 
 public sealed class EventService(AppDbContext db) : IEventService
 {
-    private Task<GroupRow?> LoadGroup(int groupId, CancellationToken ct) =>
+    private Task<GroupRow?> LoadGroup(Guid groupId, CancellationToken ct) =>
         db.Groups.Include(g => g.Memberships).SingleOrDefaultAsync(g => g.Id == groupId, ct);
 
-    public async Task<EventPreviewResponse?> Preview(int groupId, CreateEventRequest request, CancellationToken ct)
+    public async Task<EventPreviewResponse?> Preview(Guid groupId, CreateEventRequest request, CancellationToken ct)
     {
         var group = await LoadGroup(groupId, ct);
         if (group is null) return null;
@@ -30,7 +30,7 @@ public sealed class EventService(AppDbContext db) : IEventService
         })];
     }
 
-    public async Task<EventResponse?> Create(int groupId, CreateEventRequest request, CancellationToken ct)
+    public async Task<EventResponse?> Create(Guid groupId, CreateEventRequest request, CancellationToken ct)
     {
         var group = await LoadGroup(groupId, ct);
         if (group is null) return null;
@@ -42,7 +42,7 @@ public sealed class EventService(AppDbContext db) : IEventService
         return Response(row);
     }
 
-    public async Task<EventResponse?> Replace(int groupId, int id, CreateEventRequest request, CancellationToken ct)
+    public async Task<EventResponse?> Replace(Guid groupId, Guid id, CreateEventRequest request, CancellationToken ct)
     {
         var row = await Editable(groupId, id, ct);
         if (row is null) return null;
@@ -60,7 +60,7 @@ public sealed class EventService(AppDbContext db) : IEventService
         return Response(row);
     }
 
-    public async Task<EventResponse?> SetAccounting(int groupId, int id, bool isAccountedFor, CancellationToken ct)
+    public async Task<EventResponse?> SetAccounting(Guid groupId, Guid id, bool isAccountedFor, CancellationToken ct)
     {
         var row = await Events(groupId).AsTracking().SingleOrDefaultAsync(e => e.Id == id, ct);
         if (row is null) return null;
@@ -73,10 +73,10 @@ public sealed class EventService(AppDbContext db) : IEventService
     private static Event Validate(GroupRow group, CreateEventRequest request)
     {
         static EventValidationException Invalid(string code, string path, string message,
-            int? member = null, int? index = null) => new([new(code, path, message, member, index)]);
+            Guid? member = null, int? index = null) => new([new(code, path, message, member, index)]);
 
         // Guard against numeric(18,2) overflow before Core sums any inputs.
-        static void CheckSize(decimal value, string path, int? member = null, int? index = null)
+        static void CheckSize(decimal value, string path, Guid? member = null, int? index = null)
         {
             if (Math.Abs(value) >= 10_000_000_000_000_000m)
                 throw Invalid("amount_limit", path, "Amounts must have at most 16 digits before the decimal point.", member, index);
@@ -109,7 +109,7 @@ public sealed class EventService(AppDbContext db) : IEventService
             }
         }
 
-        var e = new Event(0, request.Title, request.Date, request.Total, request.Split,
+        var e = new Event(default, request.Title, request.Date, request.Total, request.Split,
             request.Payments, request.Participants, request.Itemization);
         var errors = EventValidator.ValidateInputs(group.Memberships.Select(m => new Member(m.Id, m.Name)).ToList(), e, group.Currency);
         if (errors.Count > 0) throw new EventValidationException(errors);
@@ -135,25 +135,25 @@ public sealed class EventService(AppDbContext db) : IEventService
         foreach (var p in e.Participants)
         {
             used.Add(p.MemberId);
-            if (p.CoveredBy is int cover) used.Add(cover);
+            if (p.CoveredBy is Guid cover) used.Add(cover);
         }
         foreach (var item in row.Items) used.Add(item.MembershipId);
         foreach (var member in group.Memberships.Where(m => used.Contains(m.Id)))
             member.FirstFinancialUseAt ??= now;
     }
 
-    private IQueryable<EventRow> Events(int groupId) => db.Events.AsNoTracking()
+    private IQueryable<EventRow> Events(Guid groupId) => db.Events.AsNoTracking()
         .Where(e => e.GroupId == groupId).AsSplitQuery()
         .Include(e => e.Payments).Include(e => e.Participants).Include(e => e.Items);
 
-    public async Task<List<EventResponse>?> List(int groupId, CancellationToken ct)
+    public async Task<List<EventResponse>?> List(Guid groupId, CancellationToken ct)
     {
         if (!await db.Groups.AnyAsync(g => g.Id == groupId, ct)) return null;
         var rows = await Events(groupId).OrderBy(e => e.Id).ToListAsync(ct);
         return rows.ConvertAll(Response);
     }
 
-    public async Task<EventDetailResponse?> Get(int groupId, int id, CancellationToken ct)
+    public async Task<EventDetailResponse?> Get(Guid groupId, Guid id, CancellationToken ct)
     {
         var group = await LoadGroup(groupId, ct);
         if (group is null) return null;
@@ -164,7 +164,7 @@ public sealed class EventService(AppDbContext db) : IEventService
             e.Itemization, row.IsAccountedFor, Breakdown(group, e), GroupAccess.Revision(group));
     }
 
-    private async Task<EventRow?> Editable(int groupId, int id, CancellationToken ct)
+    private async Task<EventRow?> Editable(Guid groupId, Guid id, CancellationToken ct)
     {
         var row = await db.Events.SingleOrDefaultAsync(e => e.GroupId == groupId && e.Id == id, ct);
         if (row is { IsAccountedFor: true })
@@ -172,7 +172,7 @@ public sealed class EventService(AppDbContext db) : IEventService
         return row;
     }
 
-    public async Task<bool> Remove(int groupId, int id, CancellationToken ct)
+    public async Task<bool> Remove(Guid groupId, Guid id, CancellationToken ct)
     {
         var row = await Editable(groupId, id, ct);
         if (row is null) return false;

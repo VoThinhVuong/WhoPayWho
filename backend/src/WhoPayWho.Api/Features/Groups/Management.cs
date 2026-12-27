@@ -7,14 +7,14 @@ using WhoPayWho.Core;
 
 namespace WhoPayWho.Api.Features.Groups;
 
-public sealed record DashboardGroup(int Id, string Name, string Currency, int MyMembershipId,
+public sealed record DashboardGroup(Guid Id, string Name, string Currency, Guid MyMembershipId,
     bool IsCreator, int MemberCount, int UncheckedEventCount, decimal Balance);
 public sealed record CurrencyTotals(string Currency, decimal OwedToMe, decimal IOwe);
-public sealed record DashboardResponse(DashboardGroup[] Groups, CurrencyTotals[] Totals, int[] GroupsPendingReview);
+public sealed record DashboardResponse(DashboardGroup[] Groups, CurrencyTotals[] Totals, Guid[] GroupsPendingReview);
 
 internal static class Management
 {
-    private static int UserId(ClaimsPrincipal user) => int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    private static Guid UserId(ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     internal static void MapDashboard(this WebApplication app)
     {
@@ -25,7 +25,7 @@ internal static class Management
         }).RequireAuthorization();
     }
 
-    internal static async Task<DashboardResponse> Dashboard(int userId, AppDbContext db, CancellationToken ct)
+    internal static async Task<DashboardResponse> Dashboard(Guid userId, AppDbContext db, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
         var rows = await SettlementService.ActiveRows(db).AsNoTracking()
@@ -51,12 +51,12 @@ internal static class Management
         member.MapDelete("", Delete).WithMetadata(new AllowPendingReview())
             .Produces(204).ProducesProblem(400).ProducesProblem(403).ProducesProblem(409);
         member.MapPatch("", Update).Produces<GroupResponse>().ProducesProblem(403).ProducesProblem(409);
-        member.MapDelete("/members/{id:int}", Remove).Produces(204).ProducesProblem(403).ProducesProblem(409);
+        member.MapDelete("/members/{id:guid}", Remove).Produces(204).ProducesProblem(403).ProducesProblem(409);
     }
 
-    private static string ReviewVersion(int id, long version) => $"{id}:{version}";
+    private static string ReviewVersion(Guid id, long version) => $"{id}:{version}";
 
-    private static async Task<IResult> PreviewDeletion(int groupId, ClaimsPrincipal user,
+    private static async Task<IResult> PreviewDeletion(Guid groupId, ClaimsPrincipal user,
         AppDbContext db, CancellationToken ct)
     {
         var group = await db.Groups.Where(g => g.Id == groupId)
@@ -71,7 +71,7 @@ internal static class Management
             group.Invitations, group.Snapshot, group.Repayments, ReviewVersion(groupId, group.CalculationVersion)));
     }
 
-    private static async Task<IResult> Delete(int groupId, [Microsoft.AspNetCore.Mvc.FromBody] DeleteGroupRequest input,
+    private static async Task<IResult> Delete(Guid groupId, [Microsoft.AspNetCore.Mvc.FromBody] DeleteGroupRequest input,
         ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
     {
         var group = await db.Groups.SingleAsync(g => g.Id == groupId, ct);
@@ -88,7 +88,7 @@ internal static class Management
         return Results.NoContent();
     }
 
-    private static async Task<IResult> Update(int groupId, UpdateGroupRequest input, ClaimsPrincipal user,
+    private static async Task<IResult> Update(Guid groupId, UpdateGroupRequest input, ClaimsPrincipal user,
         AppDbContext db, IGroupService service, CancellationToken ct)
     {
         var group = await db.Groups.SingleAsync(g => g.Id == groupId, ct);
@@ -106,7 +106,7 @@ internal static class Management
         return Results.Ok(await service.Group(groupId, UserId(user), ct));
     }
 
-    private static async Task<IResult> Remove(int groupId, int id, ClaimsPrincipal user,
+    private static async Task<IResult> Remove(Guid groupId, Guid id, ClaimsPrincipal user,
         AppDbContext db, IGroupService service, CancellationToken ct)
     {
         var group = await db.Groups.SingleAsync(g => g.Id == groupId, ct);

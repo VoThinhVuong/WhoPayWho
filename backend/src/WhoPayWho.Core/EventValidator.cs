@@ -1,7 +1,7 @@
 namespace WhoPayWho.Core;
 
 public sealed record EventValidationIssue(string Code, string Field, string Message,
-    int? MemberId = null, int? ItemIndex = null);
+    Guid? MemberId = null, int? ItemIndex = null);
 
 public static class EventValidator
 {
@@ -13,7 +13,7 @@ public static class EventValidator
     {
         var errors = new List<EventValidationIssue>();
         var places = currency.DecimalPlaces();
-        void CheckAmount(decimal value, string label, string path, int? member = null, int? index = null)
+        void CheckAmount(decimal value, string label, string path, Guid? member = null, int? index = null)
         {
             if (decimal.Round(value, places) != value)
                 errors.Add(new("currency_precision", path,
@@ -21,14 +21,14 @@ public static class EventValidator
         }
 
         var names = members.ToDictionary(m => m.Id, m => m.Name);
-        string Name(int id) => names.GetValueOrDefault(id) ?? $"member {id}";
+        string Name(Guid id) => names.GetValueOrDefault(id) ?? $"member {id}";
         var sign = Math.Sign(e.Total);
         if (string.IsNullOrWhiteSpace(e.Title)) errors.Add(new("required", "title", "Title is required."));
         if (e.Total == 0) errors.Add(new("nonzero_total", "total", "Total must not be zero."));
         CheckAmount(e.Total, "Total", "total");
 
         if (e.Payments.Count == 0) errors.Add(new("required", "payments", "At least one payer is required."));
-        var payers = new HashSet<int>();
+        var payers = new HashSet<Guid>();
         foreach (var (index, payment) in e.Payments.Index())
         {
             var id = payment.MemberId;
@@ -46,7 +46,7 @@ public static class EventValidator
 
         if (e.Participants.Count == 0 && e.Split != SplitMethod.Itemized)
             errors.Add(new("required", "participants", "At least one participant is required."));
-        var participants = new HashSet<int>();
+        var participants = new HashSet<Guid>();
         var covered = e.Participants.Where(p => p.CoveredBy is not null).Select(p => p.MemberId).ToHashSet();
         foreach (var (index, p) in e.Participants.Index())
         {
@@ -80,7 +80,7 @@ public static class EventValidator
                     break;
             }
 
-            if (p.CoveredBy is not int by) continue;
+            if (p.CoveredBy is not Guid by) continue;
             if (!names.ContainsKey(by))
                 errors.Add(new("unknown_member", $"{path}.coveredBy", $"Covering member {Name(by)} is not a group member.", by));
             if (by == id)
@@ -109,8 +109,8 @@ public static class EventValidator
         return errors;
     }
 
-    private static void ValidateItemization(Event e, Dictionary<int, string> names,
-        Action<decimal, string, string, int?, int?> checkAmount, List<EventValidationIssue> errors)
+    private static void ValidateItemization(Event e, Dictionary<Guid, string> names,
+        Action<decimal, string, string, Guid?, int?> checkAmount, List<EventValidationIssue> errors)
     {
         if (e.Itemization is not { } it)
         {

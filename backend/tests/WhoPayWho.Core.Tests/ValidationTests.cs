@@ -8,9 +8,9 @@ public class ValidationTests
 
     public static TheoryData<string, Event> Invalid => new()
     {
-        { "payer not a member", Ev(30, [new(9, 30)], Equal(A)) },
-        { "covering member not a member", Ev(30, [new(A, 30)], [new(A), new(B, CoveredBy: 9)]) },
-        { "participant not a member", Ev(30, [new(A, 30)], Equal(A, 9)) },
+        { "payer not a member", Ev(30, [new(Key(9), 30)], Equal(A)) },
+        { "covering member not a member", Ev(30, [new(A, 30)], [new(A), new(B, CoveredBy: Key(9))]) },
+        { "participant not a member", Ev(30, [new(A, 30)], Equal(A, Key(9))) },
         { "duplicate payer", Ev(30, [new(A, 10), new(A, 20)], Equal(A)) },
         { "duplicate participant", Ev(30, [new(A, 30)], Equal(A, A)) },
         { "no participants", Ev(30, [new(A, 30)], []) },
@@ -32,7 +32,7 @@ public class ValidationTests
         { "itemized without itemization", Ev(30, [new(A, 30)], Equal(A), SplitMethod.Itemized) },
         { "itemization on other split", Ev(30, [new(A, 30)], Equal(A)) with { Itemization = new(30, []) } },
         { "items exceed subtotal", Itemized(30, 30, [new(A, 20), new(B, 20)], A) },
-        { "item owner not a member", Itemized(30, 30, [new(9, 10)], A) },
+        { "item owner not a member", Itemized(30, 30, [new(Key(9), 10)], A) },
         { "zero item", Itemized(30, 30, [new(B, 0)], A) },
         { "shared rest with no sharers", Itemized(30, 30, [new(B, 10)]) },
         { "itemized refund", Ev(-30, [new(A, -30)], Equal(A), SplitMethod.Itemized) with { Itemization = new(30, []) } },
@@ -78,7 +78,7 @@ public class ValidationTests
     public void Book_does_not_save_invalid_event()
     {
         var book = Book.Empty.CreateGroup("Trip").AddMember("Trip", "Alice");
-        Assert.Throws<DomainException>(() => book.AddEvent("Trip", Ev(30, [new(9, 30)], Equal(1))));
+        Assert.Throws<DomainException>(() => book.AddEvent("Trip", Ev(30, [new(Key(9), 30)], Equal(Key(1)))));
         Assert.Empty(book.FindGroup("Trip").Events);
     }
 }

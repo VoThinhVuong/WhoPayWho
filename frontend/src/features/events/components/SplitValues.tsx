@@ -9,7 +9,7 @@ export function SplitValue({
   currency,
   id,
   name,
-}: EditorProps & { id: number; name: string }) {
+}: EditorProps & { id: string; name: string }) {
   const { t } = useTranslation('split')
   const { split, amounts } = values
   if (split === 'Equal' || split === 'Itemized') return null

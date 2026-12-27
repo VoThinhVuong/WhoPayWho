@@ -6,10 +6,22 @@ namespace WhoPayWho.Cli;
 
 public static class Storage
 {
+    // Old books used positive integer keys scoped to their group.
+    private sealed class BookIdConverter : JsonConverter<Guid>
+    {
+        public override Guid Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
+            reader.TokenType == JsonTokenType.Number
+                ? Guid.Parse($"00000000-0000-8000-8000-{reader.GetInt32():x12}")
+                : reader.GetGuid();
+
+        public override void Write(Utf8JsonWriter writer, Guid value, JsonSerializerOptions options) =>
+            writer.WriteStringValue(value);
+    }
+
     private static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
-        Converters = { new JsonStringEnumConverter() },
+        Converters = { new BookIdConverter(), new JsonStringEnumConverter() },
     };
 
     public static Book Load(string path) =>

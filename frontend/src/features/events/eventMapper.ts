@@ -9,8 +9,8 @@ export function today(d = new Date()) {
   ].join('-')
 }
 export function initialForm(
-  me: number,
-  ids: number[],
+  me: string,
+  ids: string[],
   source?: Schema['EventResponse'],
   duplicate = false,
 ): EventForm {
@@ -23,17 +23,17 @@ export function initialForm(
     refund: Number(source?.total) < 0,
     multiple: (source?.payments.length ?? 0) > 1,
     payments: source?.payments.map((p) => ({
-      memberId: Number(p.memberId),
+      memberId: String(p.memberId),
       amount: magnitude(p.amount),
     })) ?? [{ memberId: me, amount: '' }],
-    selected: source ? participants.map((p) => Number(p.memberId)) : ids,
+    selected: source ? participants.map((p) => String(p.memberId)) : ids,
     split: source?.split ?? 'Equal',
     amounts: Object.fromEntries(participants.map((p) => [p.memberId, magnitude(p.value ?? 0)])),
-    coverage: Object.fromEntries(participants.map((p) => [p.memberId, Number(p.coveredBy ?? 0)])),
+    coverage: Object.fromEntries(participants.map((p) => [p.memberId, p.coveredBy ?? ''])),
     subtotal: String(source?.itemization?.subtotal ?? ''),
     items:
       source?.itemization?.items.map((i) => ({
-        memberIds: [Number(i.memberId)],
+        memberIds: [String(i.memberId)],
         amount: String(i.amount),
         label: i.label ?? '',
       })) ?? [],

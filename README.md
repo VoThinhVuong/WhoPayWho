@@ -345,7 +345,30 @@ Each of these should print the message shown, exit with code 1 and save nothing.
 | `wpw explain Trip Nobody` | `No member named 'Nobody' in group 'Trip'.` |
 | `wpw hello` | The usage text. |
 
-## Database (API in progress)
+## Deploying UUIDs and email verification
+
+1. Back up PostgreSQL and preserve the existing ASP.NET Data Protection keys. Stop writes and old API replicas. The migration rewrites tables, foreign keys and saved settlements under locks. It is one-way. Rollback requires restoring the backup with the previous release.
+2. Configure the API using the environment variables below. Use a sender authorized by your provider and an SMTP server supporting STARTTLS. Keep credentials in the deployment secret store.
+3. Run the new API image once with the existing `--migrate` command. Start the new API and frontend together. The local Compose stack already runs the migration service. Its trust-authenticated PostgreSQL configuration is for local development only.
+4. Test registration, delivery and password recovery with a mailbox you control. SMTP sends run in a bounded in-memory queue. Monitor API logs for delivery failures. Request a fresh code if a restart interrupts delivery.
+
+| API environment | Compose variable | Value |
+| --- | --- | --- |
+| `Smtp__Host` | `SMTP_HOST` | SMTP hostname |
+| `Smtp__Port` | `SMTP_PORT` | 587 by default |
+| `Smtp__From` | `SMTP_FROM` | Sender address |
+| `Smtp__Username` | `SMTP_USERNAME` | SMTP login |
+| `Smtp__Password` | `SMTP_PASSWORD` | SMTP credential |
+
+All resource IDs are UUID strings. Old numeric URLs must be replaced. Registered users sign in again. Existing password users can add a recovery email from Account after signing in. Guests need the same cookie and Data Protection keys. Google sign-in remains separate.
+
+All account POSTs require the session cookie and a fresh `X-CSRF-TOKEN` from `GET /api/auth/csrf`. Email codes expire after 15 minutes.
+
+- Send `{email}` to `/api/auth/send-verification`, then send `{username,password,email,code}` to `/api/auth/register` or `/api/auth/upgrade`.
+- Existing password accounts without email can submit `{email,code,password}` with their current password to `/api/auth/verify-email`.
+- Send `{email}` to `/api/auth/forgot-password`, then submit `{email,code,password}` with the new password to `/api/auth/reset-password`. Success invalidates existing sessions and all previous reset codes.
+
+## Database
 
 The PostgreSQL API supports creating, listing and looking up groups, members and events. It does not share data with the CLI. To create a local database and look at the tables:
 

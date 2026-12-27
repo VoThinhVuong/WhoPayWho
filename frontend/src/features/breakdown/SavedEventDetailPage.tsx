@@ -60,7 +60,7 @@ export default function SavedEventDetailPage() {
   }
 
   const members = snapshot.explanations.map(({ member }) => ({
-    id: Number(member.id),
+    id: String(member.id),
     name: member.name,
   }))
   const rows = snapshot.explanations.flatMap(({ member }) => {

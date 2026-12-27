@@ -23,22 +23,55 @@ namespace WhoPayWho.Api.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.EventItemRow", b =>
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.EmailCode", b =>
                 {
-                    b.Property<int>("Id")
+                    b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
+                        .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    b.Property<string>("Digest")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("digest");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("email");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid?>("ResetStamp")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reset_stamp");
+
+                    b.HasKey("Id")
+                        .HasName("pk_email_code");
+
+                    b.HasIndex("Digest")
+                        .IsUnique()
+                        .HasDatabaseName("ix_email_code_digest");
+
+                    b.ToTable("email_code", (string)null);
+                });
+
+            modelBuilder.Entity("WhoPayWho.Api.Data.Entities.EventItemRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
 
                     b.Property<decimal>("Amount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("amount");
 
-                    b.Property<int>("EventId")
-                        .HasColumnType("integer")
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
                         .HasColumnName("event_id");
 
                     b.Property<string>("Label")
@@ -46,8 +79,8 @@ namespace WhoPayWho.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("label");
 
-                    b.Property<int>("MembershipId")
-                        .HasColumnType("integer")
+                    b.Property<Guid>("MembershipId")
+                        .HasColumnType("uuid")
                         .HasColumnName("membership_id");
 
                     b.HasKey("Id")
@@ -67,16 +100,16 @@ namespace WhoPayWho.Api.Data.Migrations
 
             modelBuilder.Entity("WhoPayWho.Api.Data.Entities.EventParticipantRow", b =>
                 {
-                    b.Property<int>("EventId")
-                        .HasColumnType("integer")
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
                         .HasColumnName("event_id");
 
-                    b.Property<int>("MembershipId")
-                        .HasColumnType("integer")
+                    b.Property<Guid>("MembershipId")
+                        .HasColumnType("uuid")
                         .HasColumnName("membership_id");
 
-                    b.Property<int?>("CoveredById")
-                        .HasColumnType("integer")
+                    b.Property<Guid?>("CoveredById")
+                        .HasColumnType("uuid")
                         .HasColumnName("covered_by_id");
 
                     b.Property<decimal>("Value")
@@ -101,12 +134,12 @@ namespace WhoPayWho.Api.Data.Migrations
 
             modelBuilder.Entity("WhoPayWho.Api.Data.Entities.EventPaymentRow", b =>
                 {
-                    b.Property<int>("EventId")
-                        .HasColumnType("integer")
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
                         .HasColumnName("event_id");
 
-                    b.Property<int>("MembershipId")
-                        .HasColumnType("integer")
+                    b.Property<Guid>("MembershipId")
+                        .HasColumnType("uuid")
                         .HasColumnName("membership_id");
 
                     b.Property<decimal>("Amount")
@@ -125,19 +158,17 @@ namespace WhoPayWho.Api.Data.Migrations
 
             modelBuilder.Entity("WhoPayWho.Api.Data.Entities.EventRow", b =>
                 {
-                    b.Property<int>("Id")
+                    b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
+                        .HasColumnType("uuid")
                         .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date")
                         .HasColumnName("date");
 
-                    b.Property<int>("GroupId")
-                        .HasColumnType("integer")
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
                         .HasColumnName("group_id");
 
                     b.Property<bool>("IsAccountedFor")
@@ -180,12 +211,10 @@ namespace WhoPayWho.Api.Data.Migrations
 
             modelBuilder.Entity("WhoPayWho.Api.Data.Entities.ExternalLoginRow", b =>
                 {
-                    b.Property<int>("Id")
+                    b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
+                        .HasColumnType("uuid")
                         .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Email")
                         .HasColumnType("text")
@@ -201,8 +230,8 @@ namespace WhoPayWho.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("subject");
 
-                    b.Property<int>("UserId")
-                        .HasColumnType("integer")
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
                     b.HasKey("Id")
@@ -220,19 +249,17 @@ namespace WhoPayWho.Api.Data.Migrations
 
             modelBuilder.Entity("WhoPayWho.Api.Data.Entities.GroupRow", b =>
                 {
-                    b.Property<int>("Id")
+                    b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
+                        .HasColumnType("uuid")
                         .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<long>("CalculationVersion")
                         .HasColumnType("bigint")
                         .HasColumnName("calculation_version");
 
-                    b.Property<int?>("CreatorUserId")
-                        .HasColumnType("integer")
+                    b.Property<Guid?>("CreatorUserId")
+                        .HasColumnType("uuid")
                         .HasColumnName("creator_user_id");
 
                     b.Property<string>("Currency")
@@ -278,12 +305,10 @@ namespace WhoPayWho.Api.Data.Migrations
 
             modelBuilder.Entity("WhoPayWho.Api.Data.Entities.GuestSessionRow", b =>
                 {
-                    b.Property<int>("Id")
+                    b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
+                        .HasColumnType("uuid")
                         .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -302,8 +327,8 @@ namespace WhoPayWho.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("token_hash");
 
-                    b.Property<int>("UserId")
-                        .HasColumnType("integer")
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
                     b.HasKey("Id")
@@ -321,39 +346,37 @@ namespace WhoPayWho.Api.Data.Migrations
 
             modelBuilder.Entity("WhoPayWho.Api.Data.Entities.MembershipClaimRow", b =>
                 {
-                    b.Property<int>("Id")
+                    b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
+                        .HasColumnType("uuid")
                         .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime?>("ConsumedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("consumed_at");
 
-                    b.Property<int?>("ConsumedByUserId")
-                        .HasColumnType("integer")
+                    b.Property<Guid?>("ConsumedByUserId")
+                        .HasColumnType("uuid")
                         .HasColumnName("consumed_by_user_id");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<int>("ExpectedUserId")
-                        .HasColumnType("integer")
+                    b.Property<Guid>("ExpectedUserId")
+                        .HasColumnType("uuid")
                         .HasColumnName("expected_user_id");
 
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
-                    b.Property<int>("IssuedByUserId")
-                        .HasColumnType("integer")
+                    b.Property<Guid>("IssuedByUserId")
+                        .HasColumnType("uuid")
                         .HasColumnName("issued_by_user_id");
 
-                    b.Property<int>("MembershipId")
-                        .HasColumnType("integer")
+                    b.Property<Guid>("MembershipId")
+                        .HasColumnType("uuid")
                         .HasColumnName("membership_id");
 
                     b.Property<DateTime?>("RevokedAt")
@@ -391,19 +414,17 @@ namespace WhoPayWho.Api.Data.Migrations
 
             modelBuilder.Entity("WhoPayWho.Api.Data.Entities.MembershipRow", b =>
                 {
-                    b.Property<int>("Id")
+                    b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
+                        .HasColumnType("uuid")
                         .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<DateTimeOffset?>("FirstFinancialUseAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("first_financial_use_at");
 
-                    b.Property<int>("GroupId")
-                        .HasColumnType("integer")
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
                         .HasColumnName("group_id");
 
                     b.Property<string>("Name")
@@ -412,8 +433,8 @@ namespace WhoPayWho.Api.Data.Migrations
                         .HasColumnName("name")
                         .UseCollation("ignore_case");
 
-                    b.Property<int>("UserId")
-                        .HasColumnType("integer")
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
                     b.HasKey("Id")
@@ -435,12 +456,10 @@ namespace WhoPayWho.Api.Data.Migrations
 
             modelBuilder.Entity("WhoPayWho.Api.Data.Entities.SettlementRow", b =>
                 {
-                    b.Property<int>("Id")
+                    b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
+                        .HasColumnType("uuid")
                         .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<decimal>("Amount")
                         .HasPrecision(18, 2)
@@ -451,16 +470,16 @@ namespace WhoPayWho.Api.Data.Migrations
                         .HasColumnType("date")
                         .HasColumnName("date");
 
-                    b.Property<int>("FromMembershipId")
-                        .HasColumnType("integer")
+                    b.Property<Guid>("FromMembershipId")
+                        .HasColumnType("uuid")
                         .HasColumnName("from_membership_id");
 
-                    b.Property<int>("GroupId")
-                        .HasColumnType("integer")
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
                         .HasColumnName("group_id");
 
-                    b.Property<int>("ToMembershipId")
-                        .HasColumnType("integer")
+                    b.Property<Guid>("ToMembershipId")
+                        .HasColumnType("uuid")
                         .HasColumnName("to_membership_id");
 
                     b.HasKey("Id")
@@ -485,12 +504,15 @@ namespace WhoPayWho.Api.Data.Migrations
 
             modelBuilder.Entity("WhoPayWho.Api.Data.Entities.UserRow", b =>
                 {
-                    b.Property<int>("Id")
+                    b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
+                        .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    b.Property<string>("Email")
+                        .IsConcurrencyToken()
+                        .HasColumnType("text")
+                        .HasColumnName("email");
 
                     b.Property<string>("Kind")
                         .IsConcurrencyToken()
@@ -511,8 +533,17 @@ namespace WhoPayWho.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("password_hash");
 
+                    b.Property<Guid>("SecurityStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("security_stamp");
+
                     b.HasKey("Id")
                         .HasName("pk_users");
+
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasDatabaseName("ix_users_email");
 
                     b.HasIndex("Login")
                         .IsUnique()

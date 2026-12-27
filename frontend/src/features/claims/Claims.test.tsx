@@ -13,11 +13,11 @@ afterEach(() => {
 it('asks for fresh confirmation if the invitation was renamed while open', async () => {
   let version = 1
   const fetch = vi.fn(async (path: string) => {
-    if (path === '/api/auth/me') return Response.json({ id: 9, name: 'Robert' })
+    if (path === '/api/auth/me') return Response.json({ id: '9', name: 'Robert' })
     if (path === '/api/auth/csrf') return Response.json({ token: 'csrf' })
     if (path === '/api/claims/pending')
       return Response.json({
-        claimId: 7,
+        claimId: '7',
         memberName: version === 1 ? 'Bob' : 'Bobby',
         groupName: 'Picnic',
         reviewVersion: String(version),
@@ -43,18 +43,18 @@ it('asks for fresh confirmation if the invitation was renamed while open', async
 it('removes the secret, previews once and waits for explicit confirmation', async () => {
   window.history.replaceState(null, '', '/claim#t=private-token')
   const fetch = vi.fn(async (path: string, options?: RequestInit) => {
-    if (path === '/api/auth/me') return Response.json({ id: 9, name: 'Robert' })
+    if (path === '/api/auth/me') return Response.json({ id: '9', name: 'Robert' })
     if (path === '/api/auth/csrf') return Response.json({ token: 'csrf' })
     if (path === '/api/claims/pending' && options?.method === 'POST')
       return new Response(null, { status: 204 })
     if (path === '/api/claims/pending')
       return Response.json({
-        claimId: 7,
+        claimId: '7',
         memberName: 'Bob',
         groupName: 'Picnic',
         reviewVersion: 'v1',
       })
-    if (path === '/api/claims/confirm') return Response.json({ groupId: 2, memberId: 3 })
+    if (path === '/api/claims/confirm') return Response.json({ groupId: '2', memberId: '3' })
     throw new Error('Unexpected request')
   })
   vi.stubGlobal('fetch', fetch)
@@ -84,7 +84,7 @@ it('removes the secret, previews once and waits for explicit confirmation', asyn
   expect(fetch).toHaveBeenLastCalledWith(
     '/api/claims/confirm',
     expect.objectContaining({
-      body: JSON.stringify({ claimId: 7, accountId: 9, reviewVersion: 'v1' }),
+      body: JSON.stringify({ claimId: '7', accountId: '9', reviewVersion: 'v1' }),
     }),
   )
 })
@@ -93,7 +93,7 @@ it('offers a guest login with a clean return path for an anonymous preview', asy
   vi.stubGlobal('fetch', async (path: string) =>
     path === '/api/auth/me'
       ? new Response(null, { status: 401 })
-      : Response.json({ claimId: 7, memberName: 'Bob', groupName: 'Picnic', reviewVersion: 'v1' }),
+      : Response.json({ claimId: '7', memberName: 'Bob', groupName: 'Picnic', reviewVersion: 'v1' }),
   )
   render(
     <MemoryRouter>

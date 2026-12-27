@@ -5,7 +5,7 @@ namespace WhoPayWho.Core;
 public static class ShareCalculator
 {
     // Share per member for one event. Covering members appear even if they did not participate.
-    public static IReadOnlyDictionary<int, decimal> Shares(Event e, Currency currency = Currency.USD)
+    public static IReadOnlyDictionary<Guid, decimal> Shares(Event e, Currency currency = Currency.USD)
     {
         var shares = e.Split == SplitMethod.Exact
             ? e.Participants.ToDictionary(p => p.MemberId, p => p.Value)
@@ -20,7 +20,7 @@ public static class ShareCalculator
         return shares;
     }
 
-    private static Dictionary<int, decimal> SplitByWeight(Event e, decimal scale)
+    private static Dictionary<Guid, decimal> SplitByWeight(Event e, decimal scale)
     {
         var sign = Math.Sign(e.Total);
         var totalUnits = (long)(Math.Abs(e.Total) * scale);
@@ -33,8 +33,8 @@ public static class ShareCalculator
         };
         var weightSum = weights.Values.Aggregate(BigInteger.Zero, (sum, weight) => sum + weight);
 
-        var units = new Dictionary<int, long>();
-        var remainders = new Dictionary<int, BigInteger>();
+        var units = new Dictionary<Guid, long>();
+        var remainders = new Dictionary<Guid, BigInteger>();
         foreach (var (id, weight) in weights)
         {
             var product = totalUnits * weight;
@@ -51,7 +51,7 @@ public static class ShareCalculator
 
     // Each member's pre-charge subtotal (own items plus an equal part of the shared rest), times the sharer count
     // so the equal part stays whole units.
-    private static Dictionary<int, BigInteger> ItemizedWeights(Itemization it, IReadOnlyList<Participant> sharers, decimal scale)
+    private static Dictionary<Guid, BigInteger> ItemizedWeights(Itemization it, IReadOnlyList<Participant> sharers, decimal scale)
     {
         var n = Math.Max(sharers.Count, 1);
         var shared = (BigInteger)((it.Subtotal - it.Items.Sum(i => i.Amount)) * scale);

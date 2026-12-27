@@ -101,6 +101,13 @@ function Result({
     return String(id) === String(viewer) ? t('ownName', { name: label }) : label
   }
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeZone: 'UTC' })
+  // A transfer leg closes the cycle in the reverse direction of the payment.
+  const transferIds = new Map<string, string>()
+  for (const cycle of evidenceSource.evidence ?? []) {
+    for (const leg of cycle.legs) {
+      if (leg.transferId) transferIds.set(`${leg.toId}:${leg.fromId}`, leg.transferId)
+    }
+  }
   const evidenceContext = {
     source: evidenceSource,
     currency: preview.currency,
@@ -134,7 +141,7 @@ function Result({
           <h2>{t('transfers')}</h2>
           {preview.transfers.length ? (
             <ol>
-              {preview.transfers.map(({ fromId, toId, amount }, index) => (
+              {preview.transfers.map(({ fromId, toId, amount }) => (
                 <li key={`${fromId}:${toId}`}>
                   <span>
                     <Trans
@@ -144,7 +151,13 @@ function Result({
                     />
                   </span>
                   <Money amount={amount} currency={preview.currency} />
-                  <PaymentEvidence key={key} context={evidenceContext} transferId={index + 1} />
+                  {transferIds.has(`${fromId}:${toId}`) && (
+                    <PaymentEvidence
+                      key={key}
+                      context={evidenceContext}
+                      transferId={transferIds.get(`${fromId}:${toId}`)}
+                    />
+                  )}
                 </li>
               ))}
             </ol>
@@ -332,7 +345,7 @@ function ReviewFlow({
     review.revision === revision
 
   const write = useMutation({
-    mutationFn: ({ reviewed }: { reviewed: Review; accountId: number }) =>
+    mutationFn: ({ reviewed }: { reviewed: Review; accountId: string }) =>
       groupApi(groupId).finalise({ mode: reviewed.mode, previewVersion: reviewed.previewVersion }),
     retry: false,
     onSuccess: (snapshot, { accountId }) => {

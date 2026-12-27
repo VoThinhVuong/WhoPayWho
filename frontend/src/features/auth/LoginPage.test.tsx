@@ -33,7 +33,13 @@ it('uses fresh antiforgery tokens for live sign-in and sign-out', async () => {
     .mockResolvedValueOnce(new Response(null, { status: 401 }))
     .mockResolvedValueOnce(Response.json({ enabled: false }))
     .mockResolvedValueOnce(Response.json({ token: 'before' }))
-    .mockResolvedValueOnce(Response.json({ id: 4, name: 'Minh', kind: 'Registered' }))
+    .mockResolvedValueOnce(
+      Response.json({
+        id: '00000000-0000-4000-8000-000000000004',
+        name: 'Minh',
+        kind: 'Registered',
+      }),
+    )
     .mockResolvedValueOnce(Response.json({ groups: [], totals: [], groupsPendingReview: [] }))
     .mockResolvedValueOnce(Response.json({ enabled: false }))
     .mockResolvedValueOnce(Response.json({ token: 'after' }))
@@ -61,7 +67,9 @@ it('uses fresh antiforgery tokens for live sign-in and sign-out', async () => {
   )
   await user.click(screen.getByRole('button', { name: 'Sign out' }))
   await waitFor(() => expect(screen.getByLabelText('Username')).toBeEnabled())
-  expect(queryClient.getQueryData(['groups', 4, 'dashboard'])).toBeUndefined()
+  expect(
+    queryClient.getQueryData(['groups', '00000000-0000-4000-8000-000000000004', 'dashboard']),
+  ).toBeUndefined()
   expect(fetch).toHaveBeenCalledWith(
     '/api/auth/logout',
     expect.objectContaining({
@@ -76,7 +84,7 @@ it.each([false, true])('starts the correct Google flow for a guest session = %s'
     .fn()
     .mockResolvedValueOnce(
       guest
-        ? Response.json({ id: 8, name: 'Sam', kind: 'Guest' })
+        ? Response.json({ id: '00000000-0000-4000-8000-000000000008', name: 'Sam', kind: 'Guest' })
         : new Response(null, { status: 401 }),
     )
     .mockResolvedValueOnce(Response.json({ enabled: true }))
@@ -127,4 +135,39 @@ it('switches languages before login while preserving typed values and selection'
   expect(screen.getByRole('button', { name: 'Đăng nhập' })).toBeVisible()
   expect(document.documentElement.lang).toBe('vi')
   expect(preferredLanguage()).toBe('vi')
+})
+
+it('requests a reset code and submits a new password with fresh CSRF tokens', async () => {
+  const fetch = vi.fn(async (path: string) => {
+    if (path === '/api/auth/me') return new Response(null, { status: 401 })
+    if (path === '/api/auth/google') return Response.json({ enabled: false })
+    if (path === '/api/auth/csrf') return Response.json({ token: 'csrf' })
+    return new Response(null, { status: 204 })
+  })
+  vi.stubGlobal('fetch', fetch)
+  const user = userEvent.setup()
+  render(
+    <MemoryRouter>
+      <App />
+    </MemoryRouter>,
+  )
+  await user.click(await screen.findByText('Forgot password?'))
+  await user.type(screen.getByLabelText('Email'), 'reset@example.org')
+  await user.click(screen.getByRole('button', { name: 'Send code' }))
+  expect(await screen.findByText(/reset code will arrive/)).toBeVisible()
+  await user.type(screen.getByLabelText('Email code'), 'example-code')
+  await user.type(screen.getByLabelText('New password'), 'new secure test phrase')
+  await user.click(screen.getByRole('button', { name: 'Reset password' }))
+  expect(await screen.findByText(/Password updated/)).toBeVisible()
+  expect(fetch).toHaveBeenCalledWith(
+    '/api/auth/reset-password',
+    expect.objectContaining({
+      body: JSON.stringify({
+        email: 'reset@example.org',
+        code: 'example-code',
+        password: 'new secure test phrase',
+      }),
+    }),
+  )
+  expect(fetch.mock.calls.filter(([url]) => url.endsWith('/csrf'))).toHaveLength(2)
 })

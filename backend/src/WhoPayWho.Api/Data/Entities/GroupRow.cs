@@ -4,8 +4,8 @@ namespace WhoPayWho.Api.Data.Entities;
 
 public class GroupRow
 {
-    public int Id { get; set; }
-    public int? CreatorUserId { get; set; }
+    public Guid Id { get; set; }
+    public Guid? CreatorUserId { get; set; }
     public required string Name { get; set; }
     public SettlementMode Mode { get; set; }
     public List<MembershipRow> Memberships { get; set; } = [];

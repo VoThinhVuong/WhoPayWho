@@ -4,7 +4,7 @@ namespace WhoPayWho.Core.Tests;
 
 public class BalanceCalculatorTests
 {
-    private static void AssertBalances(Group group, params (int Id, decimal Balance)[] expected)
+    private static void AssertBalances(Group group, params (Guid Id, decimal Balance)[] expected)
     {
         var balances = BalanceCalculator.Balances(group);
         foreach (var (id, balance) in expected) Assert.Equal(balance, balances[id]);

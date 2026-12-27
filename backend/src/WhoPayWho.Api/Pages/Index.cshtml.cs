@@ -14,7 +14,12 @@ public class IndexModel(AuthService service) : PageModel
     {
         if (User.HasClaim(GuestSessions.KindClaim, "Guest")) return BadRequest();
         if (!ModelState.IsValid) return Page();
-        return await CompleteAsync(await service.RegisterAsync(Input, ct), AuthService.UsernameTaken);
+        try { return await CompleteAsync(await service.RegisterAsync(Input, ct), AuthService.UsernameTaken); }
+        catch (WhoPayWho.Core.DomainException error)
+        {
+            ModelState.AddModelError("", error.Message);
+            return Page();
+        }
     }
 
     public async Task<IActionResult> OnPostLoginAsync(CancellationToken ct)

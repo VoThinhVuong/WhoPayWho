@@ -14,7 +14,7 @@ public class GreedySettler : ISettler
     }
 
     // Largest debtor pays largest creditor, ties by lowest ID, until every balance is zero.
-    public static IReadOnlyList<Transfer> Match(IReadOnlyDictionary<int, decimal> balances)
+    public static IReadOnlyList<Transfer> Match(IReadOnlyDictionary<Guid, decimal> balances)
     {
         var open = balances.Where(b => b.Value != 0).ToDictionary(b => b.Key, b => b.Value);
         var transfers = new List<Transfer>();

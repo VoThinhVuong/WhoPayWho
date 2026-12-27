@@ -16,10 +16,10 @@ it('accepts currency-specific paste, preserves cents and rejects ambiguous input
   for (const text of ['0.001', '1,000', '5.5', '$1', '12.34.567'])
     expect(parseMinor(text, 'VND')).toBeNull()
 })
-const base = { ...initialForm(2, [1, 2]), title: 'Lunch', total: '100', refund: true }
+const base = { ...initialForm('2', ['1', '2']), title: 'Lunch', total: '100', refund: true }
 const schema = eventSchema('VND', [
-  { id: 1, name: 'A' },
-  { id: 2, name: 'B' },
+  { id: '1', name: 'A' },
+  { id: '2', name: 'B' },
 ])
 it('signs refunds without negating percentages or weights and omits inactive items', () => {
   for (const split of ['Equal', 'Exact', 'Percentage', 'Proportional'] as const) {
@@ -27,11 +27,11 @@ it('signs refunds without negating percentages or weights and omits inactive ite
       ...base,
       split,
       amounts: split === 'Percentage' ? { 1: '33.33', 2: '66.67' } : { 1: '20', 2: '80' },
-      items: [{ memberIds: [1], label: 'old', amount: '50' }],
+      items: [{ memberIds: ['1'], label: 'old', amount: '50' }],
     }
     const request = eventRequest(schema.parse(values), 'VND')
     expect(request.total).toBe('-100')
-    expect(request.payments).toEqual([{ memberId: 2, amount: '-100' }])
+    expect(request.payments).toEqual([{ memberId: '2', amount: '-100' }])
     expect(request.participants[0].value).toEqual(
       { Equal: 0, Exact: '-20', Percentage: '33.33', Proportional: '20' }[split],
     )
@@ -42,28 +42,28 @@ it('validates coverage, excluded payers, exact cents and full item allocation', 
   const f = {
     ...base,
     refund: false,
-    selected: [1],
-    coverage: { 1: 2 },
+    selected: ['1'],
+    coverage: { 1: '2' },
     total: '0.30',
     multiple: true,
     payments: [
-      { memberId: 1, amount: '0.1' },
-      { memberId: 2, amount: '0.2' },
+      { memberId: '1', amount: '0.1' },
+      { memberId: '2', amount: '0.2' },
     ],
   }
   const usd = eventSchema('USD', [
-    { id: 1, name: 'A' },
-    { id: 2, name: 'B' },
+    { id: '1', name: 'A' },
+    { id: '2', name: 'B' },
   ])
   expect(usd.safeParse(f).success).toBe(true)
   expect(usd.safeParse({ ...f, total: '0.31' }).success).toBe(false)
-  expect(usd.safeParse({ ...f, selected: [1, 2], coverage: { 1: 2, 2: 1 } }).success).toBe(false)
+  expect(usd.safeParse({ ...f, selected: ['1', '2'], coverage: { 1: 2, 2: 1 } }).success).toBe(false)
   const items = {
     ...base,
     refund: false,
     split: 'Itemized',
     subtotal: '90',
-    items: [{ memberIds: [2], amount: '90', label: 'Tea' }],
+    items: [{ memberIds: ['2'], amount: '90', label: 'Tea' }],
     selected: [],
   }
   expect(schema.safeParse(items).success).toBe(true)
@@ -71,7 +71,7 @@ it('validates coverage, excluded payers, exact cents and full item allocation', 
     expect(schema.safeParse({ ...items, subtotal }).success).toBe(false)
 })
 it('expands per-person prices and restores one item per saved owner', () => {
-  const ids = [1, 2, 3, 4, 5]
+  const ids = ['1', '2', '3', '4', '5']
   const usd = eventSchema(
     'USD',
     ids.map((id) => ({ id, name: String(id) })),
@@ -84,20 +84,20 @@ it('expands per-person prices and restores one item per saved owner', () => {
     subtotal: '30',
     selected: [],
     items: [
-      { memberIds: [1], amount: '10', label: 'Juice' },
-      { memberIds: [2, 3, 4, 5], amount: '5', label: 'Tea' },
+      { memberIds: ['1'], amount: '10', label: 'Juice' },
+      { memberIds: ['2', '3', '4', '5'], amount: '5', label: 'Tea' },
     ],
   }
   const request = eventRequest(usd.parse(f), 'USD')
   expect(request.itemization?.items).toEqual(
     ids.map((memberId) => ({
       memberId,
-      amount: memberId === 1 ? '10.00' : '5.00',
-      label: memberId === 1 ? 'Juice' : 'Tea',
+      amount: memberId === '1' ? '10.00' : '5.00',
+      label: memberId === '1' ? 'Juice' : 'Tea',
     })),
   )
-  const saved = { ...request, itemization: request.itemization!, id: 1, isAccountedFor: false }
-  const reopened = initialForm(2, ids, saved)
+  const saved = { ...request, itemization: request.itemization!, id: '1', isAccountedFor: false }
+  const reopened = initialForm('2', ids, saved)
   expect(reopened.items.map((i) => i.memberIds)).toEqual(ids.map((id) => [id]))
   expect(eventRequest(reopened, 'USD')).toEqual(request)
   expect(usd.safeParse({ ...f, subtotal: '29.99' }).success).toBe(false)
@@ -110,22 +110,22 @@ it('duplicates inputs without the old date or checked state', () => {
   const saved = {
     ...eventRequest(base, 'VND'),
     itemization: null,
-    id: 99,
+    id: '99',
     date: '2020-01-01',
     isAccountedFor: true,
   }
-  const duplicate = initialForm(3, [1, 2, 3], saved, true)
+  const duplicate = initialForm('3', ['1', '2', '3'], saved, true)
   expect(duplicate.date).toBe(today())
-  expect(duplicate.selected).toEqual([1, 2])
+  expect(duplicate.selected).toEqual(['1', '2'])
   expect(eventRequest(duplicate, 'VND')).toEqual(eventRequest(base, 'VND'))
-  expect(initialForm(3, [], saved).date).toBe(saved.date)
+  expect(initialForm('3', [], saved).date).toBe(saved.date)
 })
 it('allows only local event destinations and localizes event errors', () => {
-  for (const tail of ['new', '2', '2/edit', '2/duplicate']) {
-    const path = '/g/1/events/' + tail
+  for (const tail of ['new', '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000002/edit', '00000000-0000-4000-8000-000000000002/duplicate']) {
+    const path = '/g/00000000-0000-4000-8000-000000000001/events/' + tail
     expect(returnPath(path)).toBe(path)
   }
-  for (const path of ['//host', '/g/1/events/2/delete', '/g/1/events/2/edit?next=//host'])
+  for (const path of ['//host', '/g/00000000-0000-4000-8000-000000000001/events/00000000-0000-4000-8000-000000000002/delete', '/g/00000000-0000-4000-8000-000000000001/events/00000000-0000-4000-8000-000000000002/edit?next=//host'])
     expect(returnPath(path)).toBe('/')
   expect(i18n.t('events:percentage_sum', { lng: 'vi' })).toMatch(/Tổng/)
   expect(i18n.t('events:percentage_sum', { lng: 'en' })).toMatch(/Percentages/)

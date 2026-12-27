@@ -86,8 +86,8 @@ public static class GoogleSignIn
         if (value is "/claim" or "/account") return value;
         if (value is null) return "/";
         var match = System.Text.RegularExpressions.Regex.Match(value,
-            @"\A/g/(?<id>[1-9][0-9]{0,9})(/settings|/members|/events/(new|(?<id>[1-9][0-9]{0,9})(/edit|/duplicate)?)|/settle(/latest|/current/(Direct|Simplified))?|/breakdown/(current/(Direct|Simplified)/(?<id>[1-9][0-9]{0,9})|latest/(?<id>[1-9][0-9]{0,9})(/events/(?<id>[1-9][0-9]{0,9}))?))?\z");
-        return match.Success && match.Groups["id"].Captures.All(id => int.TryParse(id.ValueSpan, out _))
+            @"\A/g/(?<id>[a-fA-F0-9-]{36})(/settings|/members|/events/(new|(?<id>[a-fA-F0-9-]{36})(/edit|/duplicate)?)|/settle(/latest|/current/(Direct|Simplified))?|/breakdown/(current/(Direct|Simplified)/(?<id>[a-fA-F0-9-]{36})|latest/(?<id>[a-fA-F0-9-]{36})(/events/(?<id>[a-fA-F0-9-]{36}))?))?\z");
+        return match.Success && match.Groups["id"].Captures.All(id => Guid.TryParse(id.ValueSpan, out _))
             ? value : "/";
     }
     private static string Error(string? destination, string code) => $"{Destination(destination)}?googleError={code}";
@@ -140,7 +140,7 @@ public static class GoogleSignIn
         {
             if (cookie.Principal?.FindFirstValue(GuestSessions.SessionClaim) is not { } token ||
                 GuestSessions.Hash(token) != hash ||
-                !int.TryParse(cookie.Principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+                !Guid.TryParse(cookie.Principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
             {
                 http.Response.Redirect(Error(destination, "invalid"));
                 return;

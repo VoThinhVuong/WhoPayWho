@@ -2,7 +2,7 @@ namespace WhoPayWho.Api.Data.Entities;
 
 public class EventPaymentRow
 {
-    public int EventId { get; set; }
-    public int MembershipId { get; set; }
+    public Guid EventId { get; set; }
+    public Guid MembershipId { get; set; }
     public decimal Amount { get; set; }
 }

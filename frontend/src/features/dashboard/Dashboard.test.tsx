@@ -19,7 +19,7 @@ it('recognises duplicate display names without dropping accents or silently disc
 })
 
 function renderDashboard() {
-  setSession({ id: 1, name: 'Alice', kind: 'Guest' })
+  setSession({ id: '1', name: 'Alice', kind: 'Guest' })
   const post = vi.fn()
   vi.stubGlobal('fetch', async (path: string, options: RequestInit) => {
     if (path === '/api/dashboard')
@@ -41,7 +41,7 @@ function renderDashboard() {
     if (path === '/api/auth/csrf') return Response.json({ token: 'csrf' })
     if (path === '/groups' && options.method === 'POST') {
       post(JSON.parse(String(options.body)))
-      return Response.json({ id: 7 })
+      return Response.json({ id: '7' })
     }
     throw new Error('Unexpected request')
   })

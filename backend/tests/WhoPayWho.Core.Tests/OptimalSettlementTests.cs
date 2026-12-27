@@ -4,7 +4,7 @@ namespace WhoPayWho.Core.Tests;
 
 public class OptimalSettlementTests
 {
-    private const int F = 6;
+    public static readonly Guid F = Key(6);
 
     [Fact]
     public void Group_capacity_counts_all_members_even_when_their_balances_are_zero()
@@ -16,7 +16,7 @@ public class OptimalSettlementTests
         Assert.Equal("Member 20", full.Members[^1].Name);
         Assert.Empty(Explainer.Calculate(full).Transfers);
         Assert.Throws<DomainException>(() => book.AddMember("Trip", "Member 21"));
-        var oversized = full with { Members = [.. full.Members, new(21, "Member 21")] };
+        var oversized = full with { Members = [.. full.Members, new(Key(21), "Member 21")] };
         foreach (var mode in Enum.GetValues<SettlementMode>())
             Assert.Throws<DomainException>(() => Explainer.Calculate(oversized with { Mode = mode }));
     }
@@ -39,9 +39,9 @@ public class OptimalSettlementTests
         Assert.Equal(new(B, C, 50), Assert.Single(calculation.Transfers));
         var cycle = Assert.Single(calculation.EvidenceFor(A));
         Assert.Equal(EvidenceKind.Chain, cycle.Kind);
-        Assert.Equal(new[] { new EvidenceLeg(B, A, 1, null), new(A, C, 2, null), new(C, B, null, 1) }, cycle.Legs);
-        Assert.Equal([1, 2], calculation.Obligations.Select(o => o.EventId));
-        Assert.Equal(1, Assert.Single(Explainer.Explain(calculation, B).Transfers).TransferId);
+        Assert.Equal(new[] { new EvidenceLeg(B, A, CalculationId.Obligation(1), null), new(A, C, CalculationId.Obligation(2), null), new(C, B, null, CalculationId.Transfer(1)) }, cycle.Legs);
+        Assert.Equal([Key(1), Key(2)], calculation.Obligations.Select(o => o.EventId));
+        Assert.Equal(CalculationId.Transfer(1), Assert.Single(Explainer.Explain(calculation, B).Transfers).TransferId);
         Assert.Empty(calculation.EvidenceFor(D));
         VerifyEvidence(group, calculation);
     }
@@ -57,7 +57,7 @@ public class OptimalSettlementTests
         Assert.Equal(4, exchange.Legs.Count);
         Assert.Contains(exchange, calculation.EvidenceFor(A));
         Assert.Contains(exchange, calculation.EvidenceFor(B));
-        Assert.Equal([1, 2], exchange.Legs.Where(leg => leg.TransferId.HasValue).Select(leg => leg.TransferId).Order());
+        Assert.Equal([CalculationId.Transfer(1), CalculationId.Transfer(2)], exchange.Legs.Where(leg => leg.TransferId.HasValue).Select(leg => leg.TransferId).Order());
         Assert.Equal([6m, 6m], calculation.Evidence.Where(c => c.Kind == EvidenceKind.Direct).Select(c => c.Amount));
         VerifyEvidence(group, calculation);
     }
@@ -103,16 +103,16 @@ public class OptimalSettlementTests
     {
         var group = ForDebts((A, B, 3), (A, B, 5), (B, A, 2)) with
         {
-            Repayments = [new(1, A, B, 3, new DateOnly(2026, 12, 19))]
+            Repayments = [new(Key(1), A, B, 3, new DateOnly(2026, 12, 19))]
         };
         var calculation = Explainer.Calculate(group);
         Assert.Equal(new(A, B, 3), Assert.Single(calculation.Transfers));
         Assert.Collection(calculation.Evidence,
-            c => { Assert.Equal(2, c.Amount); Assert.Equal([1, 3], c.Legs.Select(l => l.ObligationId)); },
-            c => { Assert.Equal(1, c.Amount); Assert.Equal([1, 4], c.Legs.Select(l => l.ObligationId)); },
-            c => { Assert.Equal(2, c.Amount); Assert.Equal([2, 4], c.Legs.Select(l => l.ObligationId)); },
+            c => { Assert.Equal(2, c.Amount); Assert.Equal([CalculationId.Obligation(1), CalculationId.Obligation(3)], c.Legs.Select(l => l.ObligationId)); },
+            c => { Assert.Equal(1, c.Amount); Assert.Equal([CalculationId.Obligation(1), CalculationId.Obligation(4)], c.Legs.Select(l => l.ObligationId)); },
+            c => { Assert.Equal(2, c.Amount); Assert.Equal([CalculationId.Obligation(2), CalculationId.Obligation(4)], c.Legs.Select(l => l.ObligationId)); },
             c => { Assert.Equal(3, c.Amount); Assert.Equal(EvidenceKind.Direct, c.Kind); });
-        Assert.Equal(1, calculation.Obligations[^1].RepaymentId);
+        Assert.Equal(Key(1), calculation.Obligations[^1].RepaymentId);
         VerifyEvidence(group, calculation);
     }
 
@@ -124,7 +124,7 @@ public class OptimalSettlementTests
     public void Twenty_nonzero_balances_and_wide_amounts(Currency currency, string unit)
     {
         var amount = decimal.Parse(unit, System.Globalization.CultureInfo.InvariantCulture);
-        var group = ForDebts(Enumerable.Range(1, 10).Select(i => (i, i + 10, amount)).ToArray()) with
+        var group = ForDebts(Enumerable.Range(1, 10).Select(i => (Key(i), Key(i + 10), amount)).ToArray()) with
         {
             Currency = currency
         };
@@ -191,16 +191,16 @@ public class OptimalSettlementTests
     {
         // Build the case through ordinary events. Derive the expected minimum independently below.
         var obligations = GreedySettler.Match(balances.Select((value, index) => (index, value))
-            .ToDictionary(b => b.index + 1, b => (decimal)b.value));
+            .ToDictionary(b => Key(b.index + 1), b => (decimal)b.value));
         return ForDebts(obligations.Select(t => (t.FromId, t.ToId, t.Amount)).ToArray()) with
         {
-            Members = Enumerable.Range(1, balances.Length).Select(id => new Member(id, id.ToString())).ToArray()
+            Members = Enumerable.Range(1, balances.Length).Select(id => new Member(Key(id), id.ToString())).ToArray()
         };
     }
 
-    private static Group ForDebts(params (int From, int To, decimal Amount)[] debts) =>
-        new(1, "Trip", Enumerable.Range(1, debts.Select(d => Math.Max(d.From, d.To)).DefaultIfEmpty().Max())
-            .Select(id => new Member(id, id.ToString())).ToArray(),
+    private static Group ForDebts(params (Guid From, Guid To, decimal Amount)[] debts) =>
+        new(Key(1), "Trip", Enumerable.Range(1, debts.Select(d => Math.Max(BitConverter.ToInt32(d.From.ToByteArray()), BitConverter.ToInt32(d.To.ToByteArray()))).DefaultIfEmpty().Max())
+            .Select(id => new Member(Key(id), id.ToString())).ToArray(),
             debts.Select((debt, i) =>
                 Ev(debt.Amount, [new(debt.To, debt.Amount)], [new(debt.From, debt.Amount)], SplitMethod.Exact, i + 1))
                 .ToArray());
@@ -225,6 +225,6 @@ public class OptimalSettlementTests
         foreach (var obligation in calculation.Obligations)
             Assert.Equal(obligation.Amount, portions.Where(p => p.leg.ObligationId == obligation.Id).Sum(p => p.Amount));
         foreach (var (transfer, index) in calculation.Transfers.Index().Select(pair => (pair.Item, pair.Index)))
-            Assert.Equal(transfer.Amount, portions.Where(p => p.leg.TransferId == index + 1).Sum(p => p.Amount));
+            Assert.Equal(transfer.Amount, portions.Where(p => p.leg.TransferId == CalculationId.Transfer(index + 1)).Sum(p => p.Amount));
     }
 }

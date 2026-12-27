@@ -103,7 +103,7 @@ export default function Dashboard() {
 
   const { groups, totals } = dashboard.data
   const rows = [...groups, ...(metadata.data ?? []).filter((g) => pending.includes(g.id))].sort(
-    (a, b) => Number(b.id) - Number(a.id),
+    (a, b) => String(b.id).localeCompare(String(a.id)),
   )
   const names = new Set<string>()
   const repeated = new Set<string>()

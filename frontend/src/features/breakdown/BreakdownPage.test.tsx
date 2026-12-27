@@ -9,15 +9,15 @@ import { queryClient, setSession } from '@/shared/queries'
 import { returnPath } from '@/shared/returnPath'
 import BreakdownPage from './BreakdownPage'
 
-const group = { id: 7, name: 'Trip', mode: 'Simplified', myMembershipId: 9, currency: 'USD' }
+const group = { id: '00000000-0000-4000-8000-000000000007', name: 'Trip', mode: 'Simplified', myMembershipId: '00000000-0000-4000-8000-000000000009', currency: 'USD' }
 const members = [
-  { id: 9, name: 'Bob' },
-  { id: 10, name: 'Alice' },
-  { id: 11, name: 'Placeholder Chi' },
+  { id: '00000000-0000-4000-8000-000000000009', name: 'Bob' },
+  { id: '00000000-0000-4000-8000-000000000010', name: 'Alice' },
+  { id: '00000000-0000-4000-8000-000000000011', name: 'Placeholder Chi' },
 ]
 const lines = [
   {
-    eventId: 1,
+    eventId: '00000000-0000-4000-8000-000000000001',
     title: 'Tickets',
     date: '2026-12-09',
     paid: 12,
@@ -27,7 +27,7 @@ const lines = [
     items: [],
   },
   {
-    eventId: 2,
+    eventId: '00000000-0000-4000-8000-000000000002',
     title: 'Dinner',
     date: '2026-12-10',
     paid: 0,
@@ -37,9 +37,9 @@ const lines = [
     items: [],
   },
 ]
-const payer = { transfer: { fromId: 9, toId: 10, amount: 22 }, note: 'Raw server note' }
-const recipient = { transfer: { fromId: 10, toId: 9, amount: 22 }, note: null }
-const account = (id: number) => ({ id, name: 'Account', kind: 'Registered' as const })
+const payer = { transfer: { fromId: '00000000-0000-4000-8000-000000000009', toId: '00000000-0000-4000-8000-000000000010', amount: 22 }, note: 'Raw server note' }
+const recipient = { transfer: { fromId: '00000000-0000-4000-8000-000000000010', toId: '00000000-0000-4000-8000-000000000009', amount: 22 }, note: null }
+const account = (id: number) => ({ id: String(id), name: 'Account', kind: 'Registered' as const })
 
 function mount(
   path: string,
@@ -49,8 +49,8 @@ function mount(
   let stale = options.stale
   const fetch = vi.fn((url: string, init: RequestInit) => {
     if (url === '/api/auth/me') return Response.json(account(accountId))
-    if (url === '/groups/7') return Response.json(group)
-    if (url === '/groups/7/settlements/latest') {
+    if (url === '/groups/00000000-0000-4000-8000-000000000007') return Response.json(group)
+    if (url === '/groups/00000000-0000-4000-8000-000000000007/settlements/latest') {
       if (options.noSaved) return new Response(null, { status: 204 })
       return Response.json({
         schemaVersion: 1,
@@ -59,7 +59,7 @@ function mount(
         events: lines.map(({ eventId }) => ({ id: eventId })),
         explanations: [
           {
-            member: { id: 9, name: 'Saved Bob' },
+            member: { id: '00000000-0000-4000-8000-000000000009', name: 'Saved Bob' },
             balance: -22,
             events: lines,
             transfers: [payer],
@@ -67,20 +67,20 @@ function mount(
         ],
       })
     }
-    if (url.startsWith('/groups/7/settlements?mode=')) {
+    if (url.startsWith('/groups/00000000-0000-4000-8000-000000000007/settlements?mode=')) {
       return Response.json({ groupRevision: 'revision-1', currency: 'USD', members })
     }
-    const exact = url.match(/^\/groups\/7\/members\/(\d+)\/explanation\?mode=(Direct|Simplified)$/)
+    const exact = url.match(/^\/groups\/00000000-0000-4000-8000-000000000007\/members\/([\da-f-]+)\/explanation\?mode=(Direct|Simplified)$/)
     if (exact) {
       const member = members.find(({ id }) => String(id) === exact[1])
       if (!member) return new Response(null, { status: 404 })
-      const zero = exact[2] === 'Direct' || member.id !== 9
+      const zero = exact[2] === 'Direct' || member.id !== '00000000-0000-4000-8000-000000000009'
       return Response.json({
         member: { ...member, name: accountId === 6 ? 'New account member' : member.name },
         balance: zero ? 0 : -22,
         events:
-          member.id === 9 ? (zero ? [{ ...lines[0], net: 0, runningBalance: 0 }] : lines) : [],
-        transfers: member.id !== 9 ? [] : zero ? [payer, recipient] : [payer],
+          member.id === '00000000-0000-4000-8000-000000000009' ? (zero ? [{ ...lines[0], net: 0, runningBalance: 0 }] : lines) : [],
+        transfers: member.id !== '00000000-0000-4000-8000-000000000009' ? [] : zero ? [payer, recipient] : [payer],
         groupRevision: stale ? 'revision-0' : 'revision-1',
       })
     }
@@ -127,13 +127,13 @@ afterEach(() => {
 
 it('renders server-ordered signed changes, mode-specific transfers, and placeholder members', async () => {
   const user = userEvent.setup()
-  mount('/g/7/breakdown/current/Simplified/9')
+  mount('/g/00000000-0000-4000-8000-000000000007/breakdown/current/Simplified/00000000-0000-4000-8000-000000000009')
   expect(await screen.findByRole('heading', { name: 'Bob (You)' })).toBeVisible()
   const timeline = screen.getByRole('heading', { name: 'Balance changes' }).parentElement!
   const rows = within(timeline).getAllByRole('link')
   expect(rows[0]).toHaveAccessibleName(/Tickets.*Positive \$8\.00/)
   expect(rows[1]).toHaveAccessibleName(/Dinner.*Negative \$30\.00.*Negative \$22\.00/)
-  expect(rows[0]).toHaveAttribute('href', '/g/7/events/1')
+  expect(rows[0]).toHaveAttribute('href', '/g/00000000-0000-4000-8000-000000000007/events/00000000-0000-4000-8000-000000000001')
   expect(screen.getByText(/Simplified can send your payment/)).toBeVisible()
   expect(screen.queryByText('Raw server note')).toBeNull()
   await user.selectOptions(screen.getByLabelText('Mode'), 'Direct')
@@ -143,16 +143,16 @@ it('renders server-ordered signed changes, mode-specific transfers, and placehol
   expect(screen.getByText('These events leave a net balance of zero.')).toBeVisible()
   expect(screen.getByRole('link', { name: 'See transfers' })).toHaveAttribute(
     'href',
-    '/g/7/settle/current/Direct',
+    '/g/00000000-0000-4000-8000-000000000007/settle/current/Direct',
   )
-  await user.selectOptions(screen.getByLabelText('Member'), '11')
+  await user.selectOptions(screen.getByLabelText('Member'), '00000000-0000-4000-8000-000000000011')
   expect(await screen.findByRole('heading', { name: 'Placeholder Chi' })).toBeVisible()
   expect(screen.getByText('No events affect this member.')).toBeVisible()
 })
 
 it('suppresses stale data and refetches both live reads before showing event links', async () => {
   const user = userEvent.setup()
-  const { fetch, freshen } = mount('/g/7/breakdown/current/Simplified/9', { stale: true })
+  const { fetch, freshen } = mount('/g/00000000-0000-4000-8000-000000000007/breakdown/current/Simplified/00000000-0000-4000-8000-000000000009', { stale: true })
   expect(await screen.findByRole('alert')).toHaveTextContent('The group changed')
   expect(screen.queryByText('Tickets')).toBeNull()
   freshen()
@@ -162,7 +162,7 @@ it('suppresses stale data and refetches both live reads before showing event lin
 })
 
 it('isolates explanation reads by account and uses cancellation signals', async () => {
-  const { fetch, switchAccount } = mount('/g/7/breakdown/current/Simplified/9')
+  const { fetch, switchAccount } = mount('/g/00000000-0000-4000-8000-000000000007/breakdown/current/Simplified/00000000-0000-4000-8000-000000000009')
   expect(await screen.findByRole('heading', { name: 'Bob (You)' })).toBeVisible()
   act(switchAccount)
   expect(await screen.findByRole('heading', { name: 'New account member (You)' })).toBeVisible()
@@ -174,13 +174,13 @@ it('isolates explanation reads by account and uses cancellation signals', async 
 
 it('lists saved members for an absent member and links to archived rather than live details', async () => {
   const user = userEvent.setup()
-  const { fetch } = mount('/g/7/breakdown/latest/11')
+  const { fetch } = mount('/g/00000000-0000-4000-8000-000000000007/breakdown/latest/00000000-0000-4000-8000-000000000011')
   expect(await screen.findByText(/was absent from the saved result/)).toBeVisible()
-  await user.selectOptions(screen.getByLabelText('Member'), '9')
+  await user.selectOptions(screen.getByLabelText('Member'), '00000000-0000-4000-8000-000000000009')
   expect(await screen.findByRole('heading', { name: 'Saved Bob (You)' })).toBeVisible()
   expect(screen.getByRole('link', { name: /Tickets/ })).toHaveAttribute(
     'href',
-    '/g/7/breakdown/latest/9/events/1',
+    '/g/00000000-0000-4000-8000-000000000007/breakdown/latest/00000000-0000-4000-8000-000000000009/events/00000000-0000-4000-8000-000000000001',
   )
   expect(
     fetch.mock.calls.every(([url]) => !url.includes('/explanation') && !url.includes('/events/')),
@@ -189,7 +189,7 @@ it('lists saved members for an absent member and links to archived rather than l
 
 it('requires acknowledgement before opening a replacement snapshot', async () => {
   const user = userEvent.setup()
-  mount('/g/7/breakdown/latest/9', {
+  mount('/g/00000000-0000-4000-8000-000000000007/breakdown/latest/00000000-0000-4000-8000-000000000009', {
     state: { snapshot: { previewVersion: 'saved', settledAt: 'older' } },
   })
   expect(await screen.findByText(/newer settlement replaced/)).toBeVisible()
@@ -199,27 +199,27 @@ it('requires acknowledgement before opening a replacement snapshot', async () =>
 })
 
 it('distinguishes a missing saved result from a missing member', async () => {
-  mount('/g/7/breakdown/latest/11', { noSaved: true })
+  mount('/g/00000000-0000-4000-8000-000000000007/breakdown/latest/00000000-0000-4000-8000-000000000011', { noSaved: true })
   expect(await screen.findByText('No settlement has been saved yet.')).toBeVisible()
 })
 
 it('rejects an invalid route before requesting a preview or member explanation', async () => {
-  const { fetch } = mount('/g/7/breakdown/current/direct/9')
+  const { fetch } = mount('/g/00000000-0000-4000-8000-000000000007/breakdown/current/direct/00000000-0000-4000-8000-000000000009')
   expect(await screen.findByRole('heading', { name: 'Group home' })).toBeVisible()
   expect(fetch.mock.calls.every(([url]) => !url.includes('mode='))).toBe(true)
 })
 
 it.each([
-  ['/g/7/breakdown/current/Direct/9', true],
-  ['/g/7/breakdown/current/Simplified/9', true],
-  ['/g/7/breakdown/latest/9/events/2147483647', true],
-  ['/g/7/breakdown/latest/9', true],
-  ['/g/7/breakdown/current/direct/9', false],
-  ['/g/7/breakdown/current/Direct/9/events/1', false],
-  ['/g/7/breakdown/latest/0', false],
-  ['/g/7/breakdown/latest/9/events/2147483648', false],
-  ['/g/2147483648/breakdown/latest/9', false],
-  ['/g/7/breakdown/latest/9\n', false],
+  ['/g/00000000-0000-4000-8000-000000000007/breakdown/current/Direct/00000000-0000-4000-8000-000000000009', true],
+  ['/g/00000000-0000-4000-8000-000000000007/breakdown/current/Simplified/00000000-0000-4000-8000-000000000009', true],
+  ['/g/00000000-0000-4000-8000-000000000007/breakdown/latest/00000000-0000-4000-8000-000000000009/events/00000000-0000-4000-8000-002147483647', true],
+  ['/g/00000000-0000-4000-8000-000000000007/breakdown/latest/00000000-0000-4000-8000-000000000009', true],
+  ['/g/00000000-0000-4000-8000-000000000007/breakdown/current/direct/00000000-0000-4000-8000-000000000009', false],
+  ['/g/00000000-0000-4000-8000-000000000007/breakdown/current/Direct/00000000-0000-4000-8000-000000000009/events/00000000-0000-4000-8000-000000000001', false],
+  ['/g/00000000-0000-4000-8000-000000000007/breakdown/latest/0', false],
+  ['/g/00000000-0000-4000-8000-000000000007/breakdown/latest/00000000-0000-4000-8000-000000000009/events/2147483648', false],
+  ['/g/2147483648/breakdown/latest/00000000-0000-4000-8000-000000000009', false],
+  ['/g/00000000-0000-4000-8000-000000000007/breakdown/latest/00000000-0000-4000-8000-000000000009\n', false],
 ])('validates protected destination %s', (path, valid) => {
   expect(returnPath(path)).toBe(valid ? path : '/')
 })

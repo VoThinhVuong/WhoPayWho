@@ -9,7 +9,7 @@ it('sends a fresh CSRF token with accounting writes', async () => {
   const fetch = vi
     .fn()
     .mockResolvedValueOnce(Response.json({ token: 'csrf' }))
-    .mockResolvedValueOnce(Response.json({ id: 7, isAccountedFor: true }))
+    .mockResolvedValueOnce(Response.json({ id: '7', isAccountedFor: true }))
   vi.stubGlobal('fetch', fetch)
 
   await groupApi(3).account(7, true)
@@ -45,7 +45,7 @@ it('reports a lost write response as uncertain and does not repeat the write', a
     .mockRejectedValueOnce(new TypeError('Connection lost'))
   vi.stubGlobal('fetch', fetch)
   const error = await groupApi(3)
-    .remove(7)
+    .remove('7')
     .catch((reason) => reason)
   expect(isUncertainWrite(error)).toBe(true)
   expect(fetch.mock.calls.map(([path]) => path)).toEqual(['/api/auth/csrf', '/groups/3/events/7'])

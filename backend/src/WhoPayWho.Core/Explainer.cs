@@ -2,11 +2,11 @@ using System.Collections.ObjectModel;
 
 namespace WhoPayWho.Core;
 
-public record EventLine(int EventId, string Title, DateOnly Date, decimal Paid, decimal Share, decimal Net, IReadOnlyList<Item> Items);
+public record EventLine(Guid EventId, string Title, DateOnly Date, decimal Paid, decimal Share, decimal Net, IReadOnlyList<Item> Items);
 
 public record ExplainedTransfer(Transfer Transfer, string? Note)
 {
-    public int? TransferId { get; init; }
+    public Guid? TransferId { get; init; }
 }
 
 public record Explanation(
@@ -46,7 +46,7 @@ public static class Explainer
     private static SettlementCalculation CalculateGroup(Group group, CancellationToken cancellationToken)
     {
         var lines = group.Members.ToDictionary(m => m.Id, _ => new List<EventLine>());
-        var eventAmounts = new List<(Event Event, IReadOnlyDictionary<int, decimal> Nets)>(group.Events.Count);
+        var eventAmounts = new List<(Event Event, IReadOnlyDictionary<Guid, decimal> Nets)>(group.Events.Count);
         foreach (var e in group.Events)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -62,7 +62,7 @@ public static class Explainer
                 lines[memberId].Add(new(e.Id, e.Title, e.Date, paid, share, net, Array.AsReadOnly(items)));
             }
         }
-        var balances = new ReadOnlyDictionary<int, decimal>(
+        var balances = new ReadOnlyDictionary<Guid, decimal>(
             BalanceCalculator.Balances(group, eventAmounts.Select(e => e.Nets)).ToDictionary());
         var direct = DirectSettler.Attribute(group, eventAmounts, cancellationToken);
         var transfers = group.Mode == SettlementMode.Direct ? direct.Transfers
@@ -73,11 +73,11 @@ public static class Explainer
             Array.AsReadOnly(group.Repayments.ToArray()));
     }
 
-    public static Explanation Explain(Group group, int memberId) => Explain(Calculate(group), memberId);
+    public static Explanation Explain(Group group, Guid memberId) => Explain(Calculate(group), memberId);
 
-    public static Explanation Explain(SettlementCalculation calculation, int memberId)
+    public static Explanation Explain(SettlementCalculation calculation, Guid memberId)
     {
-        var explained = calculation.Transfers.Select((transfer, index) => (transfer, id: index + 1))
+        var explained = calculation.Transfers.Select((transfer, index) => (transfer, id: CalculationId.Transfer(index + 1)))
             .Where(t => t.transfer.FromId == memberId || t.transfer.ToId == memberId)
             .Select(t => new ExplainedTransfer(t.transfer,
                 calculation.DirectPairs.Contains((t.transfer.FromId, t.transfer.ToId)) ? null

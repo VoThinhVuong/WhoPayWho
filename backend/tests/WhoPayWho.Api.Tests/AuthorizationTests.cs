@@ -12,7 +12,7 @@ public class AuthorizationTests(PostgresFixture postgres) : IClassFixture<Postgr
     [Fact]
     public async Task Only_linked_accounts_can_access_a_group()
     {
-        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        await using var factory = new MailFactory().WithWebHostBuilder(b =>
             b.UseSetting("ConnectionStrings:Default", postgres.ConnectionString));
         using var visitor = factory.CreateClient(new() { AllowAutoRedirect = false });
         using var alice = factory.CreateClient();
@@ -25,8 +25,8 @@ public class AuthorizationTests(PostgresFixture postgres) : IClassFixture<Postgr
         (await alice.PostAsJsonAsync(url + "/members", new { name = "Bob" })).EnsureSuccessStatusCode();
         Assert.Empty((await bob.GetFromJsonAsync<GroupResponse[]>("/groups"))!);
         Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync("/groups")).StatusCode);
-        foreach (var suffix in new[] { "", "/members", "/members/1", "/events", "/events/1",
-            "/balances", "/settlements", "/members/1/explanation", "/settlements/latest" })
+        foreach (var suffix in new[] { "", "/members", "/members/00000000-0000-4000-8000-000000000001", "/events", "/events/00000000-0000-4000-8000-000000000001",
+            "/balances", "/settlements", "/members/00000000-0000-4000-8000-000000000001/explanation", "/settlements/latest" })
         {
             Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync(url + suffix)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await bob.GetAsync(url + suffix)).StatusCode);
@@ -34,10 +34,10 @@ public class AuthorizationTests(PostgresFixture postgres) : IClassFixture<Postgr
 
         var guest = new { name = "Chris" };
         Assert.Equal(HttpStatusCode.NotFound, (await bob.PostAsJsonAsync(url + "/members", guest)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await bob.DeleteAsync(url + "/events/1")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await bob.DeleteAsync(url + "/events/00000000-0000-4000-8000-000000000001")).StatusCode);
         alice.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
         Assert.Equal(HttpStatusCode.BadRequest, (await alice.PostAsJsonAsync(url + "/members", guest)).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await alice.DeleteAsync(url + "/events/1")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await alice.DeleteAsync(url + "/events/00000000-0000-4000-8000-000000000001")).StatusCode);
 
         await using var db = postgres.NewContext();
         var linked = db.Memberships.Add(new MembershipRow { GroupId = group.Id, UserId = bobId, Name = "Robert" });

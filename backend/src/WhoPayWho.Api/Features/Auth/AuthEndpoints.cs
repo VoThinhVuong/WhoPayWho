@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using WhoPayWho.Api.Data;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Antiforgery;
@@ -24,19 +26,26 @@ public static class AuthEndpoints
         });
 
         auth.MapPasswordUpgrade();
+        auth.MapPost("/send-verification", (EmailRequest input, AppDbContext db, IAccountMail mail, CancellationToken ct) =>
+            EmailVerification.Send(input, false, db, mail, ct)).RequireRateLimiting("account-mail");
+        auth.MapPost("/forgot-password", (EmailRequest input, AppDbContext db, IAccountMail mail, CancellationToken ct) =>
+            EmailVerification.Send(input, true, db, mail, ct)).RequireRateLimiting("account-mail");
+        auth.MapPost("/reset-password", EmailVerification.Reset).RequireRateLimiting("account-mail");
+        auth.MapPost("/verify-email", EmailVerification.Attach).RequireAuthorization().RequireRateLimiting("account-mail");
         auth.MapPost("/guest", GuestSessions.StartAsync)
             .Produces<AccountResponse>().ProducesProblem(400).ProducesProblem(409);
 
         auth.MapGet("/csrf", (HttpContext context, IAntiforgery csrf) =>
             new CsrfResponse(csrf.GetAndStoreTokens(context).RequestToken!));
 
-        auth.MapGet("/me", (ClaimsPrincipal user) =>
+        auth.MapGet("/me", async (ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
         {
             if (user.Identity?.IsAuthenticated != true ||
-                !int.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id))
+                !Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id))
                 return Results.Problem(statusCode: 401, detail: "Sign in to continue.");
             return Results.Ok(new AccountResponse(id, user.Identity.Name!,
-                user.FindFirstValue(GuestSessions.KindClaim) ?? "Registered"));
+                user.FindFirstValue(GuestSessions.KindClaim) ?? "Registered",
+                await db.Users.AnyAsync(u => u.Id == id && u.PasswordHash != null && u.Email == null, ct)));
         }).Produces<AccountResponse>().ProducesProblem(401);
 
         auth.MapPost("/register", (Credentials input, HttpContext context, AuthService service) =>

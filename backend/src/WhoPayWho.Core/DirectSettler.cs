@@ -11,7 +11,7 @@ public class DirectSettler : ISettler
     }
 
     internal static DirectObligations Attribute(Group group,
-        IEnumerable<(Event Event, IReadOnlyDictionary<int, decimal> Nets)> eventAmounts,
+        IEnumerable<(Event Event, IReadOnlyDictionary<Guid, decimal> Nets)> eventAmounts,
         CancellationToken cancellationToken)
     {
         var events = eventAmounts.SelectMany(eventAmount =>
@@ -24,7 +24,7 @@ public class DirectSettler : ISettler
         var repayments = group.Repayments.Select(p =>
             (p.Date, SourceId: p.Id, IsRepayment: true, Transfer: new Transfer(p.ToId, p.FromId, p.Amount)));
         var obligations = new List<AttributedObligation>();
-        var residuals = new Dictionary<(int From, int To), Queue<ObligationPortion>>();
+        var residuals = new Dictionary<(Guid From, Guid To), Queue<ObligationPortion>>();
         var cancellations = new List<SettlementEvidence>();
 
         foreach (var (_, sourceId, isRepayment, transfer) in events.Concat(repayments)
@@ -32,7 +32,7 @@ public class DirectSettler : ISettler
         {
             cancellationToken.ThrowIfCancellationRequested();
             var (from, to, amount) = transfer;
-            var obligation = new AttributedObligation(obligations.Count + 1,
+            var obligation = new AttributedObligation(CalculationId.Obligation(obligations.Count + 1),
                 isRepayment ? null : sourceId, isRepayment ? sourceId : null, from, to, amount);
             obligations.Add(obligation);
             if (residuals.TryGetValue((to, from), out var opposite))
@@ -44,7 +44,7 @@ public class DirectSettler : ISettler
                     amount -= offset;
                     prior.Amount -= offset;
                     if (prior.Amount == 0) opposite.Dequeue();
-                    cancellations.Add(new(cancellations.Count + 1, EvidenceKind.Cancellation, offset,
+                    cancellations.Add(new(CalculationId.Evidence(cancellations.Count + 1), EvidenceKind.Cancellation, offset,
                         Array.AsReadOnly(new[] { prior.Obligation.Leg, obligation.Leg })));
                 }
             }

@@ -1,3 +1,4 @@
+import { EmailFields } from '../auth/EmailFields'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/shared/i18n'
@@ -10,7 +11,7 @@ import SampleScreens from './SampleScreens'
 import './preview.css'
 
 interface LoginProps {
-  onSubmit: (username: string, password: string, register: boolean) => void
+  onSubmit: (username: string, password: string, register: boolean, fields?: FormData) => void
   busy: boolean
   submitDisabled?: boolean
   error: string
@@ -61,7 +62,7 @@ function Credentials({ onSubmit, busy, submitDisabled, error, sample, alternativ
           setLastAction(register)
           if (sample) return onSubmit('', '', register)
           const fields = new FormData(event.currentTarget)
-          onSubmit(String(fields.get('username')), String(fields.get('password')), register)
+          onSubmit(String(fields.get('username')), String(fields.get('password')), register, fields)
         }}
       >
         <div>
@@ -112,6 +113,7 @@ function Credentials({ onSubmit, busy, submitDisabled, error, sample, alternativ
           </span>
           {register && <small id={hint + '-password'}>{t('passwordHint')}</small>}
         </div>
+        {register && !sample && <EmailFields />}
         {error && (alternatives || lastAction === register) && <p role="alert">{error}</p>}
         <button className="wp-action" disabled={busy || submitDisabled}>
           {t(busy ? 'wait' : register ? 'register' : 'signIn')} <ArrowRight size={19} />

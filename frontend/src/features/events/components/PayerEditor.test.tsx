@@ -11,15 +11,15 @@ import { PayerEditor } from './PayerEditor'
 
 function Fixture() {
   const members = [
-    { id: 4, name: 'Linh' },
-    { id: 7, name: 'Bao' },
-    { id: 8, name: 'Chi' },
+    { id: '4', name: 'Linh' },
+    { id: '7', name: 'Bao' },
+    { id: '8', name: 'Chi' },
   ]
   const form = useForm<EventForm>({
-    defaultValues: { ...initialForm(7, [4, 8]), split: 'Itemized' },
+    defaultValues: { ...initialForm('7', ['4', '8']), split: 'Itemized' },
   })
   const values = useWatch({ control: form.control }) as EventForm
-  const props = { form, members, me: 7, values, currency: 'USD' }
+  const props = { form, members, me: '7', values, currency: 'USD' }
   return (
     <>
       <EventBasics {...props} />

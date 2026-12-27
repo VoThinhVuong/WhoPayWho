@@ -9,7 +9,7 @@ public sealed class OptimalSettler : ISettler
         Mode = SettlementMode.Simplified
     }).Transfers;
 
-    internal static IReadOnlyList<Transfer> Match(IReadOnlyDictionary<int, decimal> balances,
+    internal static IReadOnlyList<Transfer> Match(IReadOnlyDictionary<Guid, decimal> balances,
         IReadOnlyList<Transfer> direct, Currency currency, CancellationToken cancellationToken)
     {
         GroupCapacity.Validate(balances.Count);
@@ -20,8 +20,8 @@ public sealed class OptimalSettler : ISettler
         var values = members.Select(m => m.Value).ToArray();
         var order = FindOrder(values, currency, cancellationToken);
         var original = direct.ToDictionary(t => (t.FromId, t.ToId), t => t.Amount);
-        var remaining = new Dictionary<(int, int), decimal>(original);
-        var block = new List<KeyValuePair<int, decimal>>();
+        var remaining = new Dictionary<(Guid, Guid), decimal>(original);
+        var block = new List<KeyValuePair<Guid, decimal>>();
         var candidate = new List<Transfer>();
         foreach (var (index, endsBlock) in order)
         {
@@ -121,8 +121,8 @@ public sealed class OptimalSettler : ISettler
         return order;
     }
 
-    private static void MatchBlock(List<KeyValuePair<int, decimal>> block,
-        Dictionary<(int, int), decimal> remaining, Dictionary<(int, int), decimal> original,
+    private static void MatchBlock(List<KeyValuePair<Guid, decimal>> block,
+        Dictionary<(Guid, Guid), decimal> remaining, Dictionary<(Guid, Guid), decimal> original,
         List<Transfer> transfers)
     {
         var debtors = block.Where(b => b.Value < 0).ToDictionary(b => b.Key, b => -b.Value);
@@ -143,7 +143,7 @@ public sealed class OptimalSettler : ISettler
         }
     }
 
-    private static void Reduce(Dictionary<int, decimal> amounts, int id, decimal amount)
+    private static void Reduce(Dictionary<Guid, decimal> amounts, Guid id, decimal amount)
     {
         if (amounts[id] == amount) amounts.Remove(id);
         else amounts[id] -= amount;
@@ -152,7 +152,7 @@ public sealed class OptimalSettler : ISettler
     private static Transfer[] InTransferOrder(IEnumerable<Transfer> transfers) =>
         transfers.OrderBy(t => t.FromId).ThenBy(t => t.ToId).ThenBy(t => t.Amount).ToArray();
 
-    private static bool Prefer(Transfer[] candidate, Transfer[] best, Dictionary<(int, int), decimal> original)
+    private static bool Prefer(Transfer[] candidate, Transfer[] best, Dictionary<(Guid, Guid), decimal> original)
     {
         var comparison = RetainedCompared(candidate, best, original);
         if (comparison != 0) return comparison > 0;
@@ -168,7 +168,7 @@ public sealed class OptimalSettler : ISettler
         return false;
     }
 
-    private static int RetainedCompared(Transfer[] left, Transfer[] right, Dictionary<(int, int), decimal> original)
+    private static int RetainedCompared(Transfer[] left, Transfer[] right, Dictionary<(Guid, Guid), decimal> original)
     {
         decimal Overlap(Transfer transfer) =>
             Math.Min(transfer.Amount, original.GetValueOrDefault((transfer.FromId, transfer.ToId)));

@@ -12,7 +12,7 @@ import {
 import type { components } from './contracts'
 import { usePrivateReadsAllowed } from './connection'
 
-export type Session = { id: number; name: string; kind: 'Guest' | 'Registered' }
+export type Session = { id: string; name: string; kind: 'Guest' | 'Registered' }
 type Id = number | string
 const sessionKey = ['session'] as const
 
@@ -141,7 +141,7 @@ export function useEvents(id: Id) {
 export function useEvent(id: string, eventId: string) {
   return usePrivate(
     [id, 'events', eventId],
-    (s) => groupApi(id, s).event(Number(eventId)),
+    (s) => groupApi(id, s).event(String(eventId)),
     !!eventId,
     true,
   )
@@ -165,7 +165,7 @@ export function useCurrentExplanation(
 ) {
   return usePrivate(
     [groupId, 'breakdown', 'current', mode, memberId],
-    (signal) => groupApi(groupId, signal).explanation(Number(memberId), mode),
+    (signal) => groupApi(groupId, signal).explanation(String(memberId), mode),
     enabled,
     true,
     0,
@@ -189,7 +189,7 @@ export function useLatestSettlement(groupId: string, enabled = true) {
 export function setLatestSettlement(
   groupId: string,
   snapshot: components['schemas']['SettlementSnapshot'],
-  accountId: number,
+  accountId: string,
 ) {
   const account = queryClient.getQueryData<Session | null>(sessionKey)
   if (account?.id !== accountId) return false

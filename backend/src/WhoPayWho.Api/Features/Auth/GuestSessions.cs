@@ -28,10 +28,30 @@ public static class GuestSessions
     private static async Task ValidateAsync(CookieValidatePrincipalContext context)
     {
         var user = context.Principal!;
-        if (!user.HasClaim(KindClaim, "Guest")) return;
+        if (!user.HasClaim(KindClaim, "Guest"))
+        {
+            var store = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+            if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var key) ||
+                !Guid.TryParse(user.FindFirstValue("security_stamp"), out var stamp) ||
+                !await store.Users.AnyAsync(u => u.Id == key && u.SecurityStamp == stamp && u.Kind == "Registered",
+                    context.HttpContext.RequestAborted))
+                context.RejectPrincipal();
+            return;
+        }
         var http = context.HttpContext;
+        // Only the signed cookie lets a guest return. Translate its old user key
+        // before checking the session secret, expiry and revocation as usual.
+        var migrated = false;
+        if (user.Identity is ClaimsIdentity identity &&
+            identity.FindFirst(ClaimTypes.NameIdentifier) is { } claim &&
+            int.TryParse(claim.Value, out var legacyId))
+        {
+            identity.RemoveClaim(claim);
+            identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, $"00000000-0000-8000-8001-{legacyId:x12}"));
+            migrated = true;
+        }
         if (user.FindFirstValue(SessionClaim) is string token &&
-            int.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id))
+            Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id))
         {
             var db = http.RequestServices.GetRequiredService<AppDbContext>();
             var digest = Hash(token);
@@ -39,7 +59,10 @@ public static class GuestSessions
             if (await db.GuestSessions.AnyAsync(s => s.UserId == id && s.TokenHash == digest &&
                     s.RevokedAt == null && s.ExpiresAt > now &&
                     db.Users.Any(u => u.Id == id && u.Kind == "Guest"), http.RequestAborted))
+            {
+                if (migrated) context.ShouldRenew = true;
                 return;
+            }
         }
         context.RejectPrincipal();
     }

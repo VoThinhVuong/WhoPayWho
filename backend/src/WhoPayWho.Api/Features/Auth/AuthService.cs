@@ -11,20 +11,23 @@ namespace WhoPayWho.Api.Features.Auth;
 
 public sealed class AuthService(AppDbContext db, IPasswordHasher<UserRow> hasher)
 {
-    public const string UsernameTaken = "That username is taken.";
+    public const string UsernameTaken = "That username or email is taken.";
     public const string InvalidCredentials = "Incorrect username or password.";
 
     public async Task<AccountResponse?> RegisterAsync(Credentials input, CancellationToken ct)
     {
-        var user = new UserRow { Name = input.Username, Kind = "Registered", Login = input.Username.ToUpperInvariant() };
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var email = await EmailVerification.Consume(db, input.Email, input.Code, ct);
+        var user = new UserRow { Email = email, Name = input.Username, Kind = "Registered", Login = input.Username.ToUpperInvariant() };
         user.PasswordHash = hasher.HashPassword(user, input.Password);
         db.Users.Add(user);
         try
         {
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException
-            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ix_users_login" })
+            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ix_users_login" or "ix_users_email" })
         {
             return null;
         }
@@ -44,10 +47,10 @@ public sealed class AuthService(AppDbContext db, IPasswordHasher<UserRow> hasher
             user.PasswordHash = hasher.HashPassword(user, input.Password);
             await db.SaveChangesAsync(ct);
         }
-        return new AccountResponse(user.Id, user.Name);
+        return new AccountResponse(user.Id, user.Name, NeedsEmail: user.Email == null);
     }
 
-    public static Task StartSessionAsync(HttpContext context, AccountResponse account,
+    public static async Task StartSessionAsync(HttpContext context, AccountResponse account,
         string? guestToken = null, DateTimeOffset? expires = null)
     {
         var identity = new ClaimsIdentity([
@@ -55,11 +58,18 @@ public sealed class AuthService(AppDbContext db, IPasswordHasher<UserRow> hasher
             new Claim(ClaimTypes.Name, account.Name),
             new Claim(GuestSessions.KindClaim, account.Kind)
         ], CookieAuthenticationDefaults.AuthenticationScheme);
-        if (account.Kind != "Guest") return context.SignInAsync(new ClaimsPrincipal(identity));
+        if (account.Kind != "Guest")
+        {
+            var db = context.RequestServices.GetRequiredService<AppDbContext>();
+            var user = await db.Users.FindAsync([account.Id], context.RequestAborted);
+            identity.AddClaim(new Claim("security_stamp", user!.SecurityStamp.ToString()));
+            await context.SignInAsync(new ClaimsPrincipal(identity));
+            return;
+        }
 
         ArgumentNullException.ThrowIfNull(guestToken);
         identity.AddClaim(new Claim(GuestSessions.SessionClaim, guestToken));
-        return context.SignInAsync(new ClaimsPrincipal(identity), new AuthenticationProperties
+        await context.SignInAsync(new ClaimsPrincipal(identity), new AuthenticationProperties
         {
             IsPersistent = true, AllowRefresh = false, ExpiresUtc = expires
         });

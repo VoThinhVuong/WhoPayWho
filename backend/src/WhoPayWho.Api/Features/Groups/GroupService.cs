@@ -8,16 +8,16 @@ namespace WhoPayWho.Api.Features.Groups;
 
 public sealed class GroupService(AppDbContext db) : IGroupService
 {
-    private IQueryable<GroupResponse> GroupRows(int userId, int? id = null) => db.Groups
+    private IQueryable<GroupResponse> GroupRows(Guid userId, Guid? id = null) => db.Groups
         .Where(g => id == null || g.Id == id)
         .Where(g => g.Memberships.Any(m => m.UserId == userId)).OrderBy(g => g.Id)
         .Select(g => new GroupResponse(g.Id, g.Name, g.Mode.ToString(), g.CreatorUserId == userId,
             g.Memberships.Single(m => m.UserId == userId).Id,
             g.RequiresReconciliation ? null : g.Currency.ToString(), g.RequiresReconciliation, g.CurrencyLockedAt != null));
 
-    public Task<List<GroupResponse>> Groups(int userId, CancellationToken ct) => GroupRows(userId).ToListAsync(ct);
+    public Task<List<GroupResponse>> Groups(Guid userId, CancellationToken ct) => GroupRows(userId).ToListAsync(ct);
 
-    public Task<GroupResponse?> Group(int id, int userId, CancellationToken ct) =>
+    public Task<GroupResponse?> Group(Guid id, Guid userId, CancellationToken ct) =>
         GroupRows(userId, id).SingleOrDefaultAsync(ct);
 
     internal static Currency ParseCurrency(string currency) => currency switch
@@ -27,7 +27,7 @@ public sealed class GroupService(AppDbContext db) : IGroupService
         _ => throw new DomainException("Currency must be VND or USD.")
     };
 
-    public async Task<GroupResponse> CreateGroup(CreateGroupRequest request, int userId, string name, CancellationToken ct)
+    public async Task<GroupResponse> CreateGroup(CreateGroupRequest request, Guid userId, string name, CancellationToken ct)
     {
         var group = new GroupRow { Currency = ParseCurrency(request.Currency), CreatorUserId = userId, Name = Book.RequireName(request.Name) };
         var creator = new MembershipRow { UserId = userId, Name = name };
@@ -52,8 +52,8 @@ public sealed class GroupService(AppDbContext db) : IGroupService
 
     // Use the same ICU collation as the unique index, even for names in a not-yet-saved group.
     // WITH ORDINALITY keeps input indices stable when the caller included blank entries.
-    private async Task<string[]> ValidateNames(string[]? input, CancellationToken ct, int groupId = 0,
-        string creatorName = "", int excludeId = 0)
+    private async Task<string[]> ValidateNames(string[]? input, CancellationToken ct, Guid groupId = default,
+        string creatorName = "", Guid excludeId = default)
     {
         var names = (input ?? []).Select(n => n?.Trim() ?? "").ToArray();
         if (names.Length == 0) return [];
@@ -75,7 +75,7 @@ public sealed class GroupService(AppDbContext db) : IGroupService
         return names.Where(n => n.Length != 0).ToArray();
     }
 
-    public async Task<List<MemberResponse>> Members(int groupId, int userId, CancellationToken ct, int? id = null)
+    public async Task<List<MemberResponse>> Members(Guid groupId, Guid userId, CancellationToken ct, Guid? id = null)
     {
         var group = await db.Groups.Where(g => g.Id == groupId)
             .Select(g => new { g.CreatorUserId, g.LatestSettlement }).SingleAsync(ct);
@@ -96,7 +96,7 @@ public sealed class GroupService(AppDbContext db) : IGroupService
             leader && m.Placeholder && !m.Used && !frozen.Contains(m.Id))).ToList();
     }
 
-    public async Task<MemberResponse[]> AddMembers(int groupId, int userId, string[] names, CancellationToken ct)
+    public async Task<MemberResponse[]> AddMembers(Guid groupId, Guid userId, string[] names, CancellationToken ct)
     {
         var requested = await ValidateNames(names, ct, groupId);
         if (requested.Length == 0) throw new DomainException("Name is required.");
@@ -110,7 +110,7 @@ public sealed class GroupService(AppDbContext db) : IGroupService
         return [.. members.Select(m => new MemberResponse(m.Id, m.Name, true, false, creator, creator))];
     }
 
-    public async Task<MemberResponse?> Rename(int groupId, int userId, int id, CreateNameRequest request, CancellationToken ct)
+    public async Task<MemberResponse?> Rename(Guid groupId, Guid userId, Guid id, CreateNameRequest request, CancellationToken ct)
     {
         var member = await db.Memberships.SingleOrDefaultAsync(m => m.GroupId == groupId && m.Id == id, ct);
         if (member == null) return null;

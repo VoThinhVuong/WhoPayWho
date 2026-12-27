@@ -12,14 +12,14 @@ namespace WhoPayWho.Api.Tests;
 public class EventAccountingTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
     private WebApplicationFactory<Program> App() =>
-        new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        new MailFactory().WithWebHostBuilder(b =>
             b.UseSetting("ConnectionStrings:Default", postgres.ConnectionString));
 
-    private static async Task<int> Add(HttpClient client, string url, string name)
+    private static async Task<Guid> Add(HttpClient client, string url, string name)
     {
         using var result = await client.PostAsJsonAsync(url, new { name });
         var json = await result.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>();
-        return json.GetProperty("id").GetInt32();
+        return json.GetProperty("id").GetGuid();
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public class EventAccountingTests(PostgresFixture postgres) : IClassFixture<Post
         var group = $"/groups/{id}";
         var bob = await Add(client, group + "/members", "Bob");
         var chi = await Add(client, group + "/members", "Chi");
-        var alice = (await client.GetFromJsonAsync<JsonElement[]>(group + "/members"))![0].GetProperty("id").GetInt32();
+        var alice = (await client.GetFromJsonAsync<JsonElement[]>(group + "/members"))![0].GetProperty("id").GetGuid();
         var events = group + "/events";
         var bill = new
         {
@@ -105,8 +105,8 @@ public class EventAccountingTests(PostgresFixture postgres) : IClassFixture<Post
         var detail = await client.GetFromJsonAsync<JsonElement>(location);
         var winner = detail.GetProperty("title").GetString() == bill.title ? bill : refund;
         Assert.Equal(winner.total, detail.GetProperty("total").GetDecimal());
-        Assert.Equal(winner.payments[0].memberId, detail.GetProperty("payments")[0].GetProperty("memberId").GetInt32());
-        Assert.Equal(winner.participants[0].memberId, detail.GetProperty("participants")[0].GetProperty("memberId").GetInt32());
+        Assert.Equal(winner.payments[0].memberId, detail.GetProperty("payments")[0].GetProperty("memberId").GetGuid());
+        Assert.Equal(winner.participants[0].memberId, detail.GetProperty("participants")[0].GetProperty("memberId").GetGuid());
         var last = bill with { title = "Final" };
         (await client.PutAsJsonAsync(location, last)).EnsureSuccessStatusCode();
         Assert.Equal(last.title, (await client.GetFromJsonAsync<JsonElement>(location)).GetProperty("title").GetString());
@@ -174,7 +174,7 @@ public class EventAccountingTests(PostgresFixture postgres) : IClassFixture<Post
         };
         (await member.PutAsJsonAsync(location, replacement)).EnsureSuccessStatusCode();
         var result = await leader.GetFromJsonAsync<JsonElement>(location);
-        Assert.Equal(original.GetProperty("id").GetInt32(), result.GetProperty("id").GetInt32());
+        Assert.Equal(original.GetProperty("id").GetGuid(), result.GetProperty("id").GetGuid());
         Assert.Equal("Cab", result.GetProperty("title").GetString());
         Assert.Equal(JsonValueKind.Null, result.GetProperty("itemization").ValueKind);
         Assert.Equal(JsonValueKind.Null, result.GetProperty("participants")[0].GetProperty("coveredBy").ValueKind);

@@ -16,32 +16,32 @@ const snapshot: Schema['SettlementSnapshot'] = {
     currency: 'USD',
     previewVersion: 'saved-v1',
     mode: 'Direct',
-    includedEventIds: [8],
+    includedEventIds: ['00000000-0000-4000-8000-000000000008'],
     note: null,
     transfers: [],
   },
   events: [
     {
-      id: 8,
+      id: '00000000-0000-4000-8000-000000000008',
       title: 'Original ticket refund',
       date: '2026-12-25',
       total: -30,
-      payments: [{ memberId: 3, amount: -30 }],
+      payments: [{ memberId: '00000000-0000-4000-8000-000000000003', amount: -30 }],
       split: 'Exact',
       participants: [
-        { memberId: 3, value: -10 },
-        { memberId: 4, value: -20, coveredBy: 5 },
+        { memberId: '00000000-0000-4000-8000-000000000003', value: -10 },
+        { memberId: '00000000-0000-4000-8000-000000000004', value: -20, coveredBy: '00000000-0000-4000-8000-000000000005' },
       ],
     },
   ],
   explanations: [
     {
-      member: { id: 3, name: 'Original Bob' },
+      member: { id: '00000000-0000-4000-8000-000000000003', name: 'Original Bob' },
       balance: -20,
       transfers: [],
       events: [
         {
-          eventId: 8,
+          eventId: '00000000-0000-4000-8000-000000000008',
           title: 'Original ticket refund',
           date: '2026-12-25',
           paid: -30,
@@ -53,12 +53,12 @@ const snapshot: Schema['SettlementSnapshot'] = {
       ],
     },
     {
-      member: { id: 4, name: 'Original Alice' },
+      member: { id: '00000000-0000-4000-8000-000000000004', name: 'Original Alice' },
       balance: 0,
       transfers: [],
       events: [
         {
-          eventId: 8,
+          eventId: '00000000-0000-4000-8000-000000000008',
           title: 'Original ticket refund',
           date: '2026-12-25',
           paid: 0,
@@ -70,12 +70,12 @@ const snapshot: Schema['SettlementSnapshot'] = {
       ],
     },
     {
-      member: { id: 5, name: 'Original Claire' },
+      member: { id: '00000000-0000-4000-8000-000000000005', name: 'Original Claire' },
       balance: 20,
       transfers: [],
       events: [
         {
-          eventId: 8,
+          eventId: '00000000-0000-4000-8000-000000000008',
           title: 'Original ticket refund',
           date: '2026-12-25',
           paid: 0,
@@ -91,7 +91,7 @@ const snapshot: Schema['SettlementSnapshot'] = {
 
 beforeEach(async () => {
   await i18n.changeLanguage('en')
-  setSession({ id: 80, kind: 'Registered', name: 'Renamed Bob' })
+  setSession({ id: '00000000-0000-4000-8000-000000000080', kind: 'Registered', name: 'Renamed Bob' })
 })
 
 afterEach(() => {
@@ -102,17 +102,17 @@ afterEach(() => {
 function mount({
   latest = snapshot,
   reviewedVersion,
-  memberId = 3,
-  eventId = 8,
+  memberId = '00000000-0000-4000-8000-000000000003',
+  eventId = '00000000-0000-4000-8000-000000000008',
 }: {
   latest?: Schema['SettlementSnapshot']
   reviewedVersion?: string
-  memberId?: number
-  eventId?: number
+  memberId?: string
+  eventId?: string
 } = {}) {
-  const overview = '/g/7/breakdown/latest/' + memberId
+  const overview = '/g/00000000-0000-4000-8000-000000000007/breakdown/latest/' + memberId
   const request = vi.fn(async (url: string) =>
-    url === '/groups/7/settlements/latest'
+    url === '/groups/00000000-0000-4000-8000-000000000007/settlements/latest'
       ? Response.json(latest)
       : new Response(null, { status: 404 }),
   )
@@ -163,13 +163,13 @@ it('shows archived names, signed refund arithmetic and coverage without asking f
   expect(screen.queryByText('Renamed Bob')).toBeNull()
   expect(screen.queryByRole('link', { name: 'Duplicate' })).toBeNull()
   expect(screen.queryByRole('button', { name: /Delete|Uncheck/ })).toBeNull()
-  expect(request.mock.calls.map(([url]) => url)).toEqual(['/groups/7/settlements/latest'])
+  expect(request.mock.calls.map(([url]) => url)).toEqual(['/groups/00000000-0000-4000-8000-000000000007/settlements/latest'])
   await userEvent.click(screen.getByRole('link', { name: 'Back' }))
   expect(screen.getByText('Saved overview')).toBeVisible()
 })
 
 it('keeps a covered member’s zero-change row', async () => {
-  mount({ memberId: 4 })
+  mount({ memberId: '00000000-0000-4000-8000-000000000004' })
   const heading = await screen.findByRole('heading', { name: 'Balance change for Original Alice' })
   expect(heading.closest('section')).toHaveTextContent('Balance change$0.00')
 })
@@ -186,10 +186,10 @@ it('warns when another finalisation replaced the reviewed snapshot', async () =>
 })
 
 it.each([
-  [{ memberId: 100 }, 'This member was absent'],
-  [{ eventId: 100 }, 'This event is unavailable'],
+  [{ memberId: '00000000-0000-4000-8000-000000000100' }, 'This member was absent'],
+  [{ eventId: '00000000-0000-4000-8000-000000000100' }, 'This event is unavailable'],
 ])('checks the deep link against saved membership and event IDs', async (options, message) => {
   const request = mount(options)
   expect(await screen.findByRole('alert')).toHaveTextContent(message)
-  expect(request.mock.calls.map(([url]) => url)).toEqual(['/groups/7/settlements/latest'])
+  expect(request.mock.calls.map(([url]) => url)).toEqual(['/groups/00000000-0000-4000-8000-000000000007/settlements/latest'])
 })

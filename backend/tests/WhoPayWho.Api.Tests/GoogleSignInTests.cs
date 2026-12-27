@@ -40,7 +40,7 @@ public class GoogleSignInTests(PostgresFixture postgres) : IClassFixture<Postgre
     [InlineData("/api/auth/google/callback", false)]
     public async Task Google_callback_requires_https_or_http_loopback(string callback, bool expectedEnabled)
     {
-        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        await using var factory = new MailFactory().WithWebHostBuilder(builder =>
         {
             builder.UseSetting("ConnectionStrings:Default", postgres.ConnectionString);
             builder.UseSetting("Authentication:Google:ClientId", "test-client");
@@ -55,7 +55,7 @@ public class GoogleSignInTests(PostgresFixture postgres) : IClassFixture<Postgre
     [Fact]
     public async Task Missing_client_secret_keeps_Google_optional()
     {
-        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        await using var factory = new MailFactory().WithWebHostBuilder(builder =>
         {
             builder.UseSetting("ConnectionStrings:Default", postgres.ConnectionString);
             builder.UseSetting("Authentication:Google:ClientSecret", "");
@@ -77,7 +77,7 @@ public class GoogleSignInTests(PostgresFixture postgres) : IClassFixture<Postgre
     public async Task Validated_subject_signs_in_and_only_the_initiating_guest_can_link()
     {
         using var provider = new TestProvider();
-        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        await using var factory = new MailFactory().WithWebHostBuilder(builder =>
         {
             builder.UseSetting("ConnectionStrings:Default", postgres.ConnectionString);
             builder.UseSetting("Authentication:Google:ClientId", "test-client");
@@ -135,16 +135,16 @@ public class GoogleSignInTests(PostgresFixture postgres) : IClassFixture<Postgre
 
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync("/api/auth/google", null)).StatusCode);
         Assert.Equal("/claim?googleError=cancelled", await Complete(await Start(), "error=access_denied"));
-        foreach (var path in new[] { "/account", "/g/1", "/g/123/members", "/g/123/settings",
-            "/g/123/settle", "/g/123/settle/latest", "/g/123/settle/current/Direct", "/g/123/settle/current/Simplified",
-            "/g/123/breakdown/current/Direct/4", "/g/123/breakdown/current/Simplified/4",
-            "/g/123/breakdown/latest/4", "/g/123/breakdown/latest/4/events/2147483647" })
+        foreach (var path in new[] { "/account", "/g/00000000-0000-4000-8000-000000000001", "/g/00000000-0000-4000-8000-000000000123/members", "/g/00000000-0000-4000-8000-000000000123/settings",
+            "/g/00000000-0000-4000-8000-000000000123/settle", "/g/00000000-0000-4000-8000-000000000123/settle/latest", "/g/00000000-0000-4000-8000-000000000123/settle/current/Direct", "/g/00000000-0000-4000-8000-000000000123/settle/current/Simplified",
+            "/g/00000000-0000-4000-8000-000000000123/breakdown/current/Direct/00000000-0000-4000-8000-000000000004", "/g/00000000-0000-4000-8000-000000000123/breakdown/current/Simplified/00000000-0000-4000-8000-000000000004",
+            "/g/00000000-0000-4000-8000-000000000123/breakdown/latest/00000000-0000-4000-8000-000000000004", "/g/00000000-0000-4000-8000-000000000123/breakdown/latest/00000000-0000-4000-8000-000000000004/events/00000000-0000-4000-8000-002147483647" })
             Assert.Equal(path + "?googleError=cancelled", await Complete(await Start(destination: path), "error=access_denied"));
-        foreach (var path in new[] { "//example.org", "/g/1/../account", "/g/1?return=https://example.org", "/g/1/unknown",
-            "/g/1/settle/current", "/g/1/settle/current/Other", "/g/1/settle/current/direct", "/g/1/settle/latest/extra",
-            "/g/1/breakdown/current/Direct", "/g/1/breakdown/current/direct/2", "/g/1/breakdown/current/Direct/0",
-            "/g/1/breakdown/current/Direct/2/events/3", "/g/1/breakdown/latest/2/events",
-            "/g/1/breakdown/latest/2/events/2147483648", "/g/1/breakdown/latest/2/events/3/edit" })
+        foreach (var path in new[] { "//example.org", "/g/00000000-0000-4000-8000-000000000001/../account", "/g/00000000-0000-4000-8000-000000000001?return=https://example.org", "/g/00000000-0000-4000-8000-000000000001/unknown",
+            "/g/00000000-0000-4000-8000-000000000001/settle/current", "/g/00000000-0000-4000-8000-000000000001/settle/current/Other", "/g/00000000-0000-4000-8000-000000000001/settle/current/direct", "/g/00000000-0000-4000-8000-000000000001/settle/latest/extra",
+            "/g/00000000-0000-4000-8000-000000000001/breakdown/current/Direct", "/g/00000000-0000-4000-8000-000000000001/breakdown/current/direct/2", "/g/00000000-0000-4000-8000-000000000001/breakdown/current/Direct/0",
+            "/g/00000000-0000-4000-8000-000000000001/breakdown/current/Direct/2/events/3", "/g/00000000-0000-4000-8000-000000000001/breakdown/latest/2/events",
+            "/g/00000000-0000-4000-8000-000000000001/breakdown/latest/2/events/2147483648", "/g/00000000-0000-4000-8000-000000000001/breakdown/latest/2/events/3/edit" })
             Assert.Equal("/?googleError=cancelled", await Complete(await Start(destination: path), "error=access_denied"));
         var invalid = await Start();
         provider.Nonce = "wrong-nonce";

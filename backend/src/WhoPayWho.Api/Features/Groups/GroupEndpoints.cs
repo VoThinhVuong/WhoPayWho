@@ -24,7 +24,7 @@ public static class GroupEndpoints
             return await next(invocation);
         });
 
-        var member = groups.MapGroup("/{groupId:int}");
+        var member = groups.MapGroup("/{groupId:guid}");
         member.AddEndpointFilter(GroupAccess.Invoke);
         member.MapManagement();
         app.MapDashboard();
@@ -37,7 +37,7 @@ public static class GroupEndpoints
             .WithSummary("List my groups in ID order.");
 
         member.MapGet("", async Task<Results<Ok<GroupResponse>, NotFound>>
-            (int groupId, ClaimsPrincipal user, IGroupService service, CancellationToken ct) =>
+            (Guid groupId, ClaimsPrincipal user, IGroupService service, CancellationToken ct) =>
                 await service.Group(groupId, UserId(user), ct) is { } group ? TypedResults.Ok(group) : TypedResults.NotFound())
             .WithMetadata(new AllowPendingReview()).WithSummary("Get one group and its settlement mode.");
 
@@ -48,5 +48,5 @@ public static class GroupEndpoints
         }).WithSummary("Create a group and optional initial members.").ProducesProblem(400).ProducesProblem(409);
     }
 
-    private static int UserId(ClaimsPrincipal user) => int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    private static Guid UserId(ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
 }

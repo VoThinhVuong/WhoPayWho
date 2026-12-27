@@ -164,22 +164,22 @@ export function groupApi(id: number | string, signal?: AbortSignal) {
       call(root, 'DELETE', { confirmationName, reviewVersion }),
     removeMember: (member: number | string) => call(root + '/members/' + member, 'DELETE'),
     members: () => call<Schema['MemberResponse'][]>(root + '/members', 'GET', undefined, signal),
-    event: (event: number) =>
+    event: (event: string) =>
       call<Schema['EventDetailResponse']>(events + '/' + event, 'GET', undefined, signal),
     events: () => call<Schema['EventResponse'][]>(events, 'GET', undefined, signal),
     preview: (body: Schema['CreateEventRequest']) =>
       call<Schema['EventPreviewResponse']>(events + '/preview', 'POST', body, signal),
-    save: (body: Schema['CreateEventRequest'], event?: number) =>
+    save: (body: Schema['CreateEventRequest'], event?: string) =>
       event === undefined
         ? call<Schema['EventResponse']>(events, 'POST', body)
         : call<Schema['EventResponse']>(events + '/' + event, 'PUT', body),
-    remove: (event: number) => call(events + '/' + event, 'DELETE'),
+    remove: (event: string) => call(events + '/' + event, 'DELETE'),
     account: (event: number | string, isAccountedFor: boolean) =>
       call<Schema['EventResponse']>(events + '/' + event + '/accounting', 'PATCH', {
         isAccountedFor,
       }),
     balances: () => call<Schema['BalanceResponse'][]>(root + '/balances', 'GET', undefined, signal),
-    explanation: (member: number, mode: Mode) =>
+    explanation: (member: string, mode: Mode) =>
       call<Schema['LiveExplanationResponse']>(
         root + '/members/' + member + '/explanation?mode=' + mode,
         'GET',

@@ -11,10 +11,10 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 function open(mode: 'new' | 'edit' = 'new') {
-  setSession({ id: 8, kind: 'Guest', name: 'A' })
+  setSession({ id: '8', kind: 'Guest', name: 'A' })
   let people = [
-    { id: 1, name: 'A' },
-    { id: 2, name: 'B' },
+    { id: '1', name: 'A' },
+    { id: '2', name: 'B' },
   ]
   const previews: AbortSignal[] = []
   const writes: unknown[] = []
@@ -25,7 +25,7 @@ function open(mode: 'new' | 'edit' = 'new') {
     if (url.endsWith('/preview')) {
       previews.push(options.signal!)
       if (mode === 'new' && previews.length === 1) return new Promise<Response>(() => {})
-      return Response.json({ members: [{ memberId: 1, paid: 200, share: 100, net: 100 }] })
+      return Response.json({ members: [{ memberId: '1', paid: 200, share: 100, net: 100 }] })
     }
     if (url.endsWith('/events')) {
       writes.push(JSON.parse(String(options.body)))
@@ -33,20 +33,20 @@ function open(mode: 'new' | 'edit' = 'new') {
     }
     if (url.endsWith('/events/11'))
       return Response.json({
-        id: 11,
+        id: '11',
         title: savedTitle,
         date: '2025-01-10',
         total: 200,
         split: 'Equal',
-        payments: [{ memberId: 1, amount: 200 }],
+        payments: [{ memberId: '1', amount: 200 }],
         participants: [
-          { memberId: 1, value: 0 },
-          { memberId: 2, value: 0 },
+          { memberId: '1', value: 0 },
+          { memberId: '2', value: 0 },
         ],
         itemization: null,
         isAccountedFor: false,
       })
-    return Response.json({ id: 4, myMembershipId: 1, name: 'Trip', currency: 'VND' })
+    return Response.json({ id: '4', myMembershipId: '1', name: 'Trip', currency: 'VND' })
   })
   vi.stubGlobal('fetch', fetch)
   render(
@@ -67,7 +67,7 @@ function open(mode: 'new' | 'edit' = 'new') {
     previews,
     writes,
     add: () => {
-      people = [...people, { id: 3, name: 'C' }]
+      people = [...people, { id: '3', name: 'C' }]
       return refreshGroups()
     },
     renameSaved: () => {

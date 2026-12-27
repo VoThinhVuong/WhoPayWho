@@ -11,18 +11,18 @@ public class EventTests(PostgresFixture postgres) : IClassFixture<PostgresFixtur
     [Fact]
     public async Task Itemized_event_round_trips_and_can_only_be_removed_from_its_group()
     {
-        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        await using var factory = new MailFactory().WithWebHostBuilder(b =>
             b.UseSetting("ConnectionStrings:Default", postgres.ConnectionString));
         using var client = factory.CreateClient();
         await client.RegisterAsync("Alice");
         Assert.Contains("/groups/{groupId}/events/{id}", await client.GetStringAsync("/openapi/v1.json"));
 
-        async Task<int> Add(string url, string name)
+        async Task<Guid> Add(string url, string name)
         {
             object request = url == "/groups" ? new { name, currency = "USD" } : new { name };
             var response = await client.PostAsJsonAsync(url, request);
             response.EnsureSuccessStatusCode();
-            return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+            return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
         }
 
         var trip = await Add("/groups", "Trip");
@@ -56,7 +56,7 @@ public class EventTests(PostgresFixture postgres) : IClassFixture<PostgresFixtur
         var location = created.Headers.Location!.ToString();
         var saved = await client.GetFromJsonAsync<JsonElement>(location);
         Assert.Equal("Itemized", saved.GetProperty("split").GetString());
-        Assert.Equal(an, saved.GetProperty("participants")[0].GetProperty("coveredBy").GetInt32());
+        Assert.Equal(an, saved.GetProperty("participants")[0].GetProperty("coveredBy").GetGuid());
         Assert.Equal(15.50m, saved.GetProperty("itemization").GetProperty("items")[0].GetProperty("amount").GetDecimal());
         Assert.Equal(99m, saved.GetProperty("payments")[0].GetProperty("amount").GetDecimal());
         var wrong = location.Replace(url, $"/groups/{other}/events");

@@ -10,14 +10,14 @@ afterEach(() => {
   clearSession()
 })
 
-const group = { name: 'Hà Nội', id: 9, isCreator: true, currency: 'VND', currencyLocked: true }
+const group = { name: 'Hà Nội', id: '00000000-0000-4000-8000-000000000009', isCreator: true, currency: 'VND', currencyLocked: true }
 function renderSettings() {
   const fetch = vi.fn(async (path: string, init?: RequestInit) => {
-    if (path === '/api/auth/me') return Response.json({ id: 1, name: 'Mai', kind: 'Guest' })
+    if (path === '/api/auth/me') return Response.json({ id: '1', name: 'Mai', kind: 'Guest' })
     if (path === '/api/auth/csrf') return Response.json({ token: 'test-token' })
-    if (path === '/groups/9/deletion-preview')
+    if (path === '/groups/00000000-0000-4000-8000-000000000009/deletion-preview')
       return Response.json({
-        groupId: 9,
+        groupId: '00000000-0000-4000-8000-000000000009',
         name: group.name,
         memberCount: 4,
         eventCount: 1,
@@ -26,14 +26,14 @@ function renderSettings() {
         legacyRepaymentCount: 2,
         reviewVersion: '9-3',
       })
-    if (path === '/groups/9' && init?.method === 'DELETE')
+    if (path === '/groups/00000000-0000-4000-8000-000000000009' && init?.method === 'DELETE')
       return Response.json({ code: 'stale_review' }, { status: 409 })
-    if (path === '/groups/9') return Response.json(group)
+    if (path === '/groups/00000000-0000-4000-8000-000000000009') return Response.json(group)
     throw Error('Unexpected request ' + path)
   })
   vi.stubGlobal('fetch', fetch)
   render(
-    <MemoryRouter initialEntries={['/g/9/settings']}>
+    <MemoryRouter initialEntries={['/g/00000000-0000-4000-8000-000000000009/settings']}>
       <App />
     </MemoryRouter>,
   )
@@ -59,7 +59,7 @@ it('requires the exact group name, shows the impact and resets the name on stale
   await user.type(name, group.name)
   await user.click(confirm)
   expect(fetch).toHaveBeenCalledWith(
-    '/groups/9',
+    '/groups/00000000-0000-4000-8000-000000000009',
     expect.objectContaining({
       method: 'DELETE',
       body: JSON.stringify({ confirmationName: group.name, reviewVersion: '9-3' }),

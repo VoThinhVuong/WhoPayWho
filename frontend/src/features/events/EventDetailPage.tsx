@@ -62,7 +62,7 @@ export default function EventDetailPage() {
   useUpdateBlocker(confirm)
   const removal = useMutation({
     retry: false,
-    mutationFn: () => groupApi(groupId).remove(Number(eventId)),
+    mutationFn: () => groupApi(groupId).remove(String(eventId)),
     onSuccess: () => {
       toast.success(t('deleted'))
       navigate(groupUrl, { replace: true })
@@ -129,8 +129,8 @@ export default function EventDetailPage() {
   )
     return <Skeleton />
   const members = people.data.map((m) => ({
-    id: Number(m.id),
-    name: !breakdownUrl && Number(m.id) === Number(group.myMembershipId) ? t('shell:you') : m.name,
+    id: String(m.id),
+    name: !breakdownUrl && String(m.id) === String(group.myMembershipId) ? t('shell:you') : m.name,
   }))
   const checked = event.isAccountedFor
   const busy = accounting.isPending || removal.isPending

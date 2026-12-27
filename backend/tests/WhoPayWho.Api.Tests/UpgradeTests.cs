@@ -13,7 +13,7 @@ public class UpgradeTests(PostgresFixture postgres) : IClassFixture<PostgresFixt
     [Fact]
     public async Task Upgrade_keeps_creator_identity_and_revokes_old_cookie()
     {
-        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        await using var factory = new MailFactory().WithWebHostBuilder(b =>
             b.UseSetting("ConnectionStrings:Default", postgres.ConnectionString));
         using var taken = factory.CreateClient();
         await taken.RegisterAsync("Taken");
@@ -28,11 +28,14 @@ public class UpgradeTests(PostgresFixture postgres) : IClassFixture<PostgresFixt
         var guest = await Post("/api/auth/guest", new { name = "Alice" });
         var account = (await guest.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<AccountResponse>())!;
         var group = (await (await Post("/groups", new { name = "Trip" })).Content.ReadFromJsonAsync<GroupResponse>())!;
+        const string email = "upgrade@example.org";
+        (await Post("/api/auth/send-verification", new { email })).EnsureSuccessStatusCode();
+        var code = MailFactory.Read(email);
         var password = "long enough test password";
         Assert.Equal(HttpStatusCode.Conflict,
-            (await Post("/api/auth/upgrade", new { username = "Taken", password })).StatusCode);
+            (await Post("/api/auth/upgrade", new { username = "Taken", password, email, code })).StatusCode);
         Assert.Equal(account, await client.GetFromJsonAsync<AccountResponse>("/api/auth/me"));
-        var credentials = new { username = "alice123", password };
+        var credentials = new { username = "alice123", password, email, code };
         var upgraded = await Post("/api/auth/upgrade", credentials);
         var expected = account with { Kind = "Registered" };
         Assert.Equal(expected, await upgraded.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<AccountResponse>());

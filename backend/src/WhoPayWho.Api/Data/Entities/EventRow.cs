@@ -4,8 +4,8 @@ namespace WhoPayWho.Api.Data.Entities;
 
 public class EventRow
 {
-    public int Id { get; set; }
-    public int GroupId { get; set; }
+    public Guid Id { get; set; }
+    public Guid GroupId { get; set; }
     public required string Title { get; set; }
     public DateOnly Date { get; set; }
     public decimal Total { get; set; }

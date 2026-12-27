@@ -12,17 +12,17 @@ afterEach(() => {
 })
 
 function renderMembers(creator: boolean, path = '/g/4/members', lastPlaceTaken = false) {
-  setSession({ id: 9, name: 'Robert', kind: 'Guest' })
+  setSession({ id: '9', name: 'Robert', kind: 'Guest' })
   let active = false
   let full = false
   const fetch = vi.fn(async (url: string, options: RequestInit) => {
     if (url === '/api/auth/csrf') return Response.json({ token: 'csrf' })
     if (url === '/groups/4')
-      return Response.json({ name: 'Trip', currency: 'USD', isCreator: creator, myMembershipId: 1 })
+      return Response.json({ name: 'Trip', currency: 'USD', isCreator: creator, myMembershipId: '1' })
     if (url === '/groups/4/members')
       return Response.json([
-        { id: 1, name: 'Bob', isCreator: creator, canRename: true },
-        { id: 2, name: 'Chi', isPlaceholder: true, canRename: creator, canRemove: creator },
+        { id: '1', name: 'Bob', isCreator: creator, canRename: true },
+        { id: '2', name: 'Chi', isPlaceholder: true, canRename: creator, canRemove: creator },
         ...Array.from({ length: lastPlaceTaken ? (full ? 18 : 17) : 0 }, (_, index) => ({
           id: index + 3,
           name: 'Member ' + (index + 3),
@@ -30,10 +30,10 @@ function renderMembers(creator: boolean, path = '/g/4/members', lastPlaceTaken =
       ])
     if (url === '/groups/4/balances')
       return Response.json([
-        { memberId: 1, balance: 40 },
-        { memberId: 2, balance: -40 },
+        { memberId: '1', balance: 40 },
+        { memberId: '2', balance: -40 },
       ])
-    if (url === '/groups/4/claims') return Response.json([{ id: 2, active }])
+    if (url === '/groups/4/claims') return Response.json([{ id: '2', active }])
     if (url === '/groups/4/claims/2' && options.method === 'POST') {
       active = true
       return Response.json({ token: 'link-secret', expiresAt: '2030-01-01T10:00:00Z' })

@@ -1,3 +1,9 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using WhoPayWho.Api.Data.Entities;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
@@ -11,7 +17,7 @@ namespace WhoPayWho.Api.Tests;
 public class GuestSessionTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
     private WebApplicationFactory<Program> Factory() =>
-        new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        new MailFactory().WithWebHostBuilder(b =>
             b.UseSetting("ConnectionStrings:Default", postgres.ConnectionString));
 
     private static async Task<HttpResponseMessage> Post(HttpClient client, string path, object? body = null)
@@ -79,5 +85,32 @@ public class GuestSessionTests(PostgresFixture postgres) : IClassFixture<Postgre
         await db.SaveChangesAsync();
         Assert.Equal(HttpStatusCode.Unauthorized, (await owner.GetAsync(path)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await owner.GetAsync("/api/auth/me")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Signed_legacy_guest_cookie_keeps_access_after_id_conversion()
+    {
+        await using var factory = Factory();
+        using var client = factory.CreateClient();
+        await using var db = postgres.NewContext();
+        var id = Guid.Parse("00000000-0000-8000-8001-00000000002a");
+        db.Users.Add(new UserRow { Id = id, Name = "Legacy guest", Kind = "Guest" });
+        db.GuestSessions.Add(new GuestSessionRow
+        {
+            UserId = id, TokenHash = GuestSessions.Hash("legacy-token"),
+            CreatedAt = DateTime.UtcNow, ExpiresAt = DateTime.UtcNow.AddHours(2)
+        });
+        await db.SaveChangesAsync();
+        const string scheme = CookieAuthenticationDefaults.AuthenticationScheme;
+        var options = factory.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(scheme);
+        var identity = new ClaimsIdentity([
+            new Claim(ClaimTypes.NameIdentifier, "42"),
+            new Claim(ClaimTypes.Name, "Legacy guest"),
+            new Claim(GuestSessions.KindClaim, "Guest"),
+            new Claim(GuestSessions.SessionClaim, "legacy-token")
+        ], scheme);
+        var cookie = options.TicketDataFormat.Protect(new AuthenticationTicket(new ClaimsPrincipal(identity), scheme));
+        client.DefaultRequestHeaders.Add("Cookie", $"{options.Cookie.Name}={cookie}");
+        Assert.Equal(id, (await client.GetFromJsonAsync<AccountResponse>("/api/auth/me"))!.Id);
     }
 }

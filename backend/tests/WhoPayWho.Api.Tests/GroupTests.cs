@@ -11,7 +11,7 @@ public class GroupTests(PostgresFixture postgres) : IClassFixture<PostgresFixtur
     [Fact]
     public async Task Groups_and_members_are_addressable_and_names_are_scoped()
     {
-        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        await using var factory = new MailFactory().WithWebHostBuilder(b =>
             b.UseSetting("ConnectionStrings:Default", postgres.ConnectionString));
         using var client = factory.CreateClient();
         await client.RegisterAsync("Alice");

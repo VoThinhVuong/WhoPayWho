@@ -11,16 +11,16 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 it('evicts private queries on account changes and expired writes', async () => {
-  const key = ['groups', 1, '2', 'events']
-  setSession({ id: 1, kind: 'Guest', name: 'An' })
+  const key = ['groups', '1', '2', 'events']
+  setSession({ id: '1', kind: 'Guest', name: 'An' })
   queryClient.setQueryData(key, ['private'])
-  queryClient.setQueryData(['groups', 1, '3', 'detail'], {})
+  queryClient.setQueryData(['groups', '1', '3', 'detail'], {})
   evictGroup('3')
   expect(queryClient.getQueryData(key)).toEqual(['private'])
-  expect(queryClient.getQueryData(['groups', 1, '3', 'detail'])).toBeUndefined()
-  setSession({ id: 2, kind: 'Registered', name: 'An' })
+  expect(queryClient.getQueryData(['groups', '1', '3', 'detail'])).toBeUndefined()
+  setSession({ id: '2', kind: 'Registered', name: 'An' })
   expect(queryClient.getQueryData(key)).toBeUndefined()
-  queryClient.setQueryData(['groups', 2, 'dashboard'], {})
+  queryClient.setQueryData(['groups', '2', 'dashboard'], {})
   vi.stubGlobal(
     'fetch',
     vi
@@ -44,7 +44,7 @@ function privateQueries({ children }: { children: ReactNode }) {
 }
 
 it('aborts a superseded preview and keys results by account, group and mode', async () => {
-  setSession({ id: 1, kind: 'Guest', name: 'An' })
+  setSession({ id: '1', kind: 'Guest', name: 'An' })
   let directSignal: AbortSignal | undefined
   vi.stubGlobal('fetch', (path: string, options: RequestInit) => {
     if (path === '/groups/2/settlements?mode=Direct') {
@@ -65,17 +65,17 @@ it('aborts a superseded preview and keys results by account, group and mode', as
   await waitFor(() => expect(result.current.data?.mode).toBe('Simplified'))
   expect(directSignal?.aborted).toBe(true)
   expect(
-    queryClient.getQueryData(['groups', 1, '2', 'settlements', 'preview', 'Simplified']),
+    queryClient.getQueryData(['groups', '1', '2', 'settlements', 'preview', 'Simplified']),
   ).toEqual({
     mode: 'Simplified',
   })
   expect(
-    queryClient.getQueryData(['groups', 1, '2', 'settlements', 'preview', 'Direct']),
+    queryClient.getQueryData(['groups', '1', '2', 'settlements', 'preview', 'Direct']),
   ).toBeUndefined()
 })
 
 it('normalizes a missing saved settlement and preserves latest read failures', async () => {
-  setSession({ id: 1, kind: 'Guest', name: 'An' })
+  setSession({ id: '1', kind: 'Guest', name: 'An' })
   vi.stubGlobal('fetch', (path: string, options: RequestInit) => {
     expect(options.signal).toBeInstanceOf(AbortSignal)
     return Promise.resolve(

@@ -1,6 +1,6 @@
 import { assertServerWritesAllowed, NetworkError, sessionEvents } from '@/shared/api'
 
-export type Account = { id: number; name: string; kind: 'Guest' | 'Registered' }
+export type Account = { id: string; name: string; kind: 'Guest' | 'Registered'; needsEmail?: boolean }
 
 export class AccountError extends Error {}
 
@@ -49,7 +49,7 @@ export function currentAccount(signal: AbortSignal): Promise<Account | null> {
 // A new cookie identity can invalidate a previous token. Fetch just before each POST.
 export async function post(
   action: string,
-  credentials?: { username: string; password: string } | { name: string },
+  credentials?: Record<string, string>,
 ) {
   const revision = assertServerWritesAllowed()
   const { token } = await request('csrf')
@@ -74,8 +74,9 @@ export function authenticate(
   username: string,
   password: string,
   register: boolean,
+  verification?: { email: string; code: string },
 ): Promise<Account> {
-  return post(register ? 'register' : 'login', { username, password })
+  return post(register ? 'register' : 'login', { username, password, ...verification })
 }
 
 export async function signOut() {

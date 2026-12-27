@@ -26,7 +26,7 @@ try
         ["group", "create", var name] => book.CreateGroup(name),
         ["member", "add", var g, var name] => book.AddMember(g, name),
         ["event", "add", var g] => book.AddEvent(g, EventPrompt.Ask(book.FindGroup(g), Console.In, Console.Out)),
-        ["event", "remove", var g, var id] => book.RemoveEvent(g, int.Parse(id)),
+        ["event", "remove", var g, var id] => book.RemoveEvent(g, Guid.Parse(id)),
         ["mode", var g, var mode] => book.SetMode(g, EventPrompt.ParseName<SettlementMode>(mode)),
         ["event", "list", var g] => Show(() => ListEvents(book.FindGroup(g))),
         ["balances", var g] => Show(() => ShowBalances(book.FindGroup(g))),
@@ -53,7 +53,7 @@ static Book? Show(Action print)
     return null;
 }
 
-static string Name(Group g, int id) => g.Members.Single(m => m.Id == id).Name;
+static string Name(Group g, Guid id) => g.Members.Single(m => m.Id == id).Name;
 
 static string Signed(decimal amount) => amount.ToString("+0.00;-0.00;0.00");
 
@@ -114,10 +114,10 @@ static void ShowExplanation(Group g, string memberName)
         Console.WriteLine($"  {description} ({cycle.Amount:0.00})");
         foreach (var leg in cycle.Legs)
         {
-            if (leg.ObligationId is int id)
+            if (leg.ObligationId is Guid id)
             {
-                var source = calculation.Obligations[id - 1];
-                if (source.EventId is int eventId)
+                var source = calculation.Obligations.Single(o => o.Id == id);
+                if (source.EventId is Guid eventId)
                     Console.WriteLine($"    {Name(g, leg.FromId)} owes {Name(g, leg.ToId)} for {titles[eventId]}");
                 else
                     Console.WriteLine($"    {Name(g, leg.ToId)} already paid {Name(g, leg.FromId)} (repayment {source.RepaymentId})");

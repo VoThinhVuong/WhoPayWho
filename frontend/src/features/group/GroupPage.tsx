@@ -124,7 +124,7 @@ export default function GroupPage() {
           <h2>{t('events')}</h2>
           {!rows.length && <EmptyState>{t('none')}</EmptyState>}
           {[...rows]
-            .sort((a, b) => b.date.localeCompare(a.date) || Number(b.id) - Number(a.id))
+            .sort((a, b) => b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id)))
             .map((row) => {
               const payers = row.payments
                 .map((p) => names.get(String(p.memberId)) ?? t('unknown', { id: p.memberId }))

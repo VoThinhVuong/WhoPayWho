@@ -22,12 +22,13 @@ public static class PasswordUpgrade
         if (!Validator.TryValidateObject(input, new ValidationContext(input), errors, true))
             return Results.Problem(statusCode: 400, detail: errors[0].ErrorMessage);
 
-        var id = int.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var id = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
         var hash = GuestSessions.Hash(token);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var user = await db.Users.SingleOrDefaultAsync(u => u.Id == id && u.Kind == "Guest", ct);
         if (user is null) return Results.Conflict();
 
+        user.Email = await EmailVerification.Consume(db, input.Email, input.Code, ct);
         user.Login = input.Username.ToUpperInvariant();
         user.PasswordHash = hasher.HashPassword(user, input.Password);
         user.Kind = "Registered";
@@ -42,7 +43,7 @@ public static class PasswordUpgrade
             return Results.Conflict();
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException
-            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ix_users_login" })
+            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ix_users_login" or "ix_users_email" })
         {
             return Results.Problem(statusCode: 409, detail: AuthService.UsernameTaken);
         }

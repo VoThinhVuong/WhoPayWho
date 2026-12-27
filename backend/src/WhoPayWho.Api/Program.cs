@@ -14,6 +14,13 @@ builder.Services.AddOpenApi();
 builder.Services.AddRazorPages();
 builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddSingleton<SmtpAccountMail>();
+builder.Services.AddSingleton<IAccountMail>(sp => sp.GetRequiredService<SmtpAccountMail>());
+builder.Services.AddHostedService(sp => sp.GetRequiredService<SmtpAccountMail>());
+builder.Services.AddRateLimiter(options => options.AddPolicy("account-mail", context =>
+    System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+        _ => new() { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) })));
 builder.Services.AddScoped<IPasswordHasher<UserRow>, PasswordHasher<UserRow>>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>

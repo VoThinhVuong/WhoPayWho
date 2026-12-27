@@ -36,7 +36,7 @@ public sealed class SettlementService(AppDbContext db, SettlementCalculator calc
             mode ?? row.Mode) { Currency = row.Currency };
     }
 
-    public async Task<Group> Load(int groupId, SettlementMode? mode, CancellationToken ct) =>
+    public async Task<Group> Load(Guid groupId, SettlementMode? mode, CancellationToken ct) =>
         ActiveGroup(await ActiveRows(db).AsNoTracking().SingleAsync(g => g.Id == groupId, ct), mode);
 
     private async ValueTask<SettlementCalculation> Calculate(Group group, CancellationToken ct)
@@ -49,7 +49,7 @@ public sealed class SettlementService(AppDbContext db, SettlementCalculator calc
         finally { LargeCalculations.Release(); }
     }
 
-    public async Task<LiveSettlementResponse> Preview(int groupId, SettlementMode? mode, CancellationToken ct)
+    public async Task<LiveSettlementResponse> Preview(Guid groupId, SettlementMode? mode, CancellationToken ct)
     {
         var row = await ActiveRows(db).AsNoTracking().SingleAsync(g => g.Id == groupId, ct);
         var group = ActiveGroup(row, mode);
@@ -73,7 +73,7 @@ public sealed class SettlementService(AppDbContext db, SettlementCalculator calc
             calculation.Transfers, note, PreviewVersion(group, row));
     }
 
-    public async Task<LiveExplanationResponse?> ExplainCurrent(int groupId, int memberId, SettlementMode? mode, CancellationToken ct)
+    public async Task<LiveExplanationResponse?> ExplainCurrent(Guid groupId, Guid memberId, SettlementMode? mode, CancellationToken ct)
     {
         var row = await ActiveRows(db).AsNoTracking().SingleAsync(g => g.Id == groupId, ct);
         var group = ActiveGroup(row, mode);
@@ -82,12 +82,12 @@ public sealed class SettlementService(AppDbContext db, SettlementCalculator calc
         var explanation = Explain(calculation, memberId);
         var evidence = calculation.EvidenceFor(memberId);
         var obligationIds = evidence.SelectMany(c => c.Legs).Select(l => l.ObligationId)
-            .OfType<int>().ToHashSet();
+            .OfType<Guid>().ToHashSet();
         return new(explanation.Member, explanation.Events, explanation.Balance, explanation.Transfers,
             GroupAccess.Revision(row), [.. calculation.Obligations.Where(o => obligationIds.Contains(o.Id))], evidence);
     }
 
-    private static ExplanationResponse Explain(SettlementCalculation calculation, int memberId)
+    private static ExplanationResponse Explain(SettlementCalculation calculation, Guid memberId)
     {
         var result = Explainer.Explain(calculation, memberId);
         decimal running = 0;
@@ -98,7 +98,7 @@ public sealed class SettlementService(AppDbContext db, SettlementCalculator calc
     }
 
     // The group endpoint filter holds the group lock until the version increment commits.
-    public async Task<SettlementSnapshot?> Finalise(int groupId, int userId, FinaliseRequest request, CancellationToken ct)
+    public async Task<SettlementSnapshot?> Finalise(Guid groupId, Guid userId, FinaliseRequest request, CancellationToken ct)
     {
         var row = await ActiveRows(db).SingleAsync(g => g.Id == groupId, ct);
         if (row.CreatorUserId != userId) return null;
@@ -123,12 +123,12 @@ public sealed class SettlementService(AppDbContext db, SettlementCalculator calc
         return snapshot;
     }
 
-    public async Task<SettlementSnapshot?> Latest(int groupId, CancellationToken ct) =>
+    public async Task<SettlementSnapshot?> Latest(Guid groupId, CancellationToken ct) =>
         ReadSnapshot(await db.Groups.Where(g => g.Id == groupId).Select(g => g.LatestSettlement).SingleAsync(ct));
 
     private static SettlementSnapshot? ReadSnapshot(string? json) =>
         json is null ? null : JsonSerializer.Deserialize<SettlementSnapshot>(json, SnapshotJson);
 
-    internal static HashSet<int> SnapshotMembers(string? latestSettlement) =>
+    internal static HashSet<Guid> SnapshotMembers(string? latestSettlement) =>
         ReadSnapshot(latestSettlement)?.Explanations.Select(e => e.Member.Id).ToHashSet() ?? [];
 }

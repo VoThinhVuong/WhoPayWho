@@ -7,9 +7,9 @@ import type { EventForm } from '../eventSchema'
 import { SplitEditor, splitName } from './SplitEditor'
 
 const members = [
-  { id: 7, name: 'Alex' },
-  { id: 12, name: 'An' },
-  { id: 91, name: 'Lan' },
+  { id: '7', name: 'Alex' },
+  { id: '12', name: 'An' },
+  { id: '91', name: 'Lan' },
 ]
 
 function Fixture({
@@ -26,8 +26,8 @@ function Fixture({
       total: '100',
       refund,
       multiple: false,
-      payments: [{ memberId: 7, amount: '' }],
-      selected: [7, 12, 91],
+      payments: [{ memberId: '7', amount: '' }],
+      selected: ['7', '12', '91'],
       amounts: {},
       coverage: {},
       subtotal: '',
@@ -36,7 +36,7 @@ function Fixture({
     },
   })
   const values = useWatch({ control: form.control }) as EventForm
-  return <SplitEditor form={form} values={values} members={people} me={7} currency="VND" />
+  return <SplitEditor form={form} values={values} members={people} me="7" currency="VND" />
 }
 
 beforeEach(async () => {
@@ -49,7 +49,7 @@ it('keeps participant choices through additions and switches and counts only sel
   const method = screen.getByLabelText('Split method')
   expect(method).toHaveValue('Equal')
   await user.click(screen.getByRole('checkbox', { name: 'Lan' }))
-  rerender(<Fixture people={[...members, { id: 40, name: 'Kim' }]} />)
+  rerender(<Fixture people={[...members, { id: '40', name: 'Kim' }]} />)
   expect(screen.getByRole('checkbox', { name: 'Kim' })).not.toBeChecked()
   await user.selectOptions(method, 'Exact')
   expect(screen.queryByLabelText('Amount for Lan')).toBeNull()

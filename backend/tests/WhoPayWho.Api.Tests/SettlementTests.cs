@@ -25,16 +25,16 @@ public class SettlementTests(PostgresFixture postgres) : IClassFixture<PostgresF
     };
 
     private WebApplicationFactory<Program> Factory() =>
-        new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        new MailFactory().WithWebHostBuilder(b =>
             b.UseSetting("ConnectionStrings:Default", postgres.ConnectionString));
 
-    private static async Task<int> Create(HttpClient client, string path, object body)
+    private static async Task<Guid> Create(HttpClient client, string path, object body)
     {
         using var response = await client.PostAsJsonAsync(path, body);
-        return (await response.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        return (await response.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
     }
 
-    private static object Bill(int payer, int total, string date, params int[] members) => new
+    private static object Bill(Guid payer, int total, string date, params Guid[] members) => new
     {
         title = "Bill", date, total, split = "Equal",
         payments = new[] { new { memberId = payer, amount = total } },
@@ -128,7 +128,7 @@ public class SettlementTests(PostgresFixture postgres) : IClassFixture<PostgresF
         Assert.Equal(2, current.Transfers.Count);
         Assert.All(current.Transfers, t => { Assert.Equal(100000m, t.Amount); Assert.Equal(chi, t.ToId); });
 
-        async Task Reopen(int id) => (await leader.PatchAsJsonAsync($"{url}/events/{id}/accounting",
+        async Task Reopen(Guid id) => (await leader.PatchAsJsonAsync($"{url}/events/{id}/accounting",
             new { isAccountedFor = false })).EnsureSuccessStatusCode();
         await Reopen(second);
         Assert.Equal(HttpStatusCode.Conflict, (await Finalise(leader, url, current)).StatusCode);
@@ -233,13 +233,13 @@ public class SettlementTests(PostgresFixture postgres) : IClassFixture<PostgresF
             {
               "schemaVersion": 1,
               "settledAt": "2026-12-01T00:00:00Z",
-              "preview": { "mode": "Direct", "currency": "VND", "includedEventIds": [123],
-                "transfers": [{ "fromId": {{spot.Id}}, "toId": 100, "amount": 21 }],
+              "preview": { "mode": "Direct", "currency": "VND", "includedEventIds": ["00000000-0000-4000-8000-000000000123"],
+                "transfers": [{ "fromId": "{{spot.Id}}", "toId": "00000000-0000-4000-8000-000000000100", "amount": 21 }],
                 "note": "Legacy preview note.", "previewVersion": "previous" },
               "events": [],
-              "explanations": [{ "member": { "id": {{spot.Id}}, "name": "Frozen name" },
+              "explanations": [{ "member": { "id": "{{spot.Id}}", "name": "Frozen name" },
                 "events": [], "balance": -21, "transfers": [
-                  { "transfer": { "fromId": {{spot.Id}}, "toId": 100, "amount": 21 }, "note": "Legacy member note." }
+                  { "transfer": { "fromId": "{{spot.Id}}", "toId": "00000000-0000-4000-8000-000000000100", "amount": 21 }, "note": "Legacy member note." }
                 ] }]
             }
             """;

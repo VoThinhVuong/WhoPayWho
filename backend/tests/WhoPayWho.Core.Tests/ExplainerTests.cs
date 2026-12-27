@@ -44,7 +44,7 @@ public class ExplainerTests
     public void Explain_lists_member_events_with_paid_share_and_net()
     {
         var x = Explainer.Explain(TwoEvents(), C);
-        Assert.Equal([(1, 0m, 20m, -20m), (2, 0m, 10m, -10m)], x.Events.Select(l => (l.EventId, l.Paid, l.Share, l.Net)));
+        Assert.Equal([(Key(1), 0m, 20m, -20m), (Key(2), 0m, 10m, -10m)], x.Events.Select(l => (l.EventId, l.Paid, l.Share, l.Net)));
         Assert.Equal(-30m, x.Balance);
         Assert.Equal(BalanceCalculator.Balances(TwoEvents())[C], x.Balance);
     }

@@ -31,7 +31,7 @@ export function EventDetailContent({
 }: Props) {
   const { t, i18n } = useTranslation('editor')
   const names = new Map(members.map((member) => [member.id, member.name]))
-  const name = (id: string | number) => names.get(Number(id)) ?? t('shell:unknown', { id })
+  const name = (id: string | number) => names.get(String(id)) ?? t('shell:unknown', { id })
   const refund = Number(event.total) < 0
   const bill = event.itemization
   const date = new Intl.DateTimeFormat(i18n.language === 'vi' ? 'vi-VN' : 'en-US', {

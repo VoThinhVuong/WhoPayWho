@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.ValueGeneration;
 using WhoPayWho.Api.Data.Entities;
 using WhoPayWho.Core;
 
@@ -35,6 +37,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         // Makes "An" and "an" equal, so unique indexes ignore case.
         model.HasCollation(IgnoreCase, locale: "und-u-ks-level2", provider: "icu", deterministic: false);
 
+        model.Entity<UserRow>().HasIndex(u => u.Email).IsUnique();
+        model.Entity<UserRow>().Property(u => u.Email).IsConcurrencyToken();
+        model.Entity<UserRow>().Property(u => u.SecurityStamp).IsConcurrencyToken();
+        model.Entity<EmailCode>().HasIndex(c => c.Digest).IsUnique();
         model.Entity<UserRow>().HasIndex(u => u.Login).IsUnique();
 
         model.Entity<UserRow>().Property(u => u.Kind).IsConcurrencyToken();
@@ -119,5 +125,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 t.HasCheckConstraint("ck_settlements_members", "from_membership_id <> to_membership_id");
             });
         });
+
+        foreach (var entity in model.Model.GetEntityTypes())
+            if (entity.FindProperty("Id")?.ClrType == typeof(Guid))
+                model.Entity(entity.ClrType).Property<Guid>("Id").HasValueGenerator<OrderedIdGenerator>();
+    }
+
+    private sealed class OrderedIdGenerator : ValueGenerator<Guid>
+    {
+        public override bool GeneratesTemporaryValues => false;
+        public override Guid Next(EntityEntry entry) => OrderedId.Next();
     }
 }

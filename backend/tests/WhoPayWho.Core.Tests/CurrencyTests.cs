@@ -72,7 +72,7 @@ public class CurrencyTests
     [Fact]
     public void Large_item_weights_can_exceed_the_range_of_a_long()
     {
-        var members = Enumerable.Range(1, 12).Select(id => new Member(id, $"Person {id}")).ToArray();
+        var members = Enumerable.Range(1, 12).Select(id => new Member(Key(id), $"Person {id}")).ToArray();
         var e = Itemized(9_000_000_000_000_000m, 9_000_000_000_000_000m,
             [new(A, 8_999_999_999_999_988m)], members.Select(m => m.Id).ToArray());
         Assert.Empty(EventValidator.Validate(members, e));

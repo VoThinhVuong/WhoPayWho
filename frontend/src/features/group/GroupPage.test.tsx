@@ -14,40 +14,40 @@ afterEach(() => {
 })
 
 function mount(creator: boolean, allSettled = false, settlementReturn?: string) {
-  setSession({ id: 80, kind: 'Guest', name: 'An' })
-  const key = ['groups', 80, '7']
+  setSession({ id: '80', kind: 'Guest', name: 'An' })
+  const key = ['groups', '80', '7']
   queryClient.setQueryData([...key, 'detail'], {
     name: 'Trip',
     currency: 'VND',
     isCreator: creator,
-    myMembershipId: 3,
+    myMembershipId: '3',
   })
   queryClient.setQueryData(
     [...key, 'members'],
     [
-      { id: 3, name: 'An' },
-      { id: 4, name: 'Chi' },
-      { id: 5, name: 'Minh' },
+      { id: '3', name: 'An' },
+      { id: '4', name: 'Chi' },
+      { id: '5', name: 'Minh' },
     ],
   )
   queryClient.setQueryData(
     [...key, 'balances'],
     [
-      { memberId: 3, balance: 0 },
-      { memberId: 4, balance: allSettled ? 0 : 10 },
-      { memberId: 5, balance: allSettled ? 0 : -10 },
+      { memberId: '3', balance: 0 },
+      { memberId: '4', balance: allSettled ? 0 : 10 },
+      { memberId: '5', balance: allSettled ? 0 : -10 },
     ],
   )
-  const fields = { date: '2026-12-25', payments: [{ memberId: 3 }, { memberId: 4 }], total: 100000 }
+  const fields = { date: '2026-12-25', payments: [{ memberId: '3' }, { memberId: '4' }], total: 100000 }
   queryClient.setQueryData(
     [...key, 'events'],
     [
-      { ...fields, id: 1, title: 'Dinner', isAccountedFor: false },
-      { ...fields, id: 2, title: 'Taxi', isAccountedFor: true },
+      { ...fields, id: '1', title: 'Dinner', isAccountedFor: false },
+      { ...fields, id: '2', title: 'Taxi', isAccountedFor: true },
       {
         ...fields,
         date: '2026-12-24',
-        id: 3,
+        id: '3',
         title: 'Refund',
         total: -10000,
         isAccountedFor: false,

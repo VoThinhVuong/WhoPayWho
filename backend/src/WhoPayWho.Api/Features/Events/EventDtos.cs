@@ -10,11 +10,11 @@ public sealed record CreateEventRequest(string Title, DateOnly Date, decimal Tot
     SplitMethod Split, Payment[] Payments, Participant[] Participants, Itemization? Itemization = null);
 
 /// <summary>Saved event inputs, without calculated shares.</summary>
-public sealed record EventResponse(int Id, string Title, DateOnly Date, decimal Total,
+public sealed record EventResponse(Guid Id, string Title, DateOnly Date, decimal Total,
     SplitMethod Split, IReadOnlyList<Payment> Payments, IReadOnlyList<Participant> Participants,
     Itemization? Itemization, bool IsAccountedFor);
 
-public sealed record EventDetailResponse(int Id, string Title, DateOnly Date, decimal Total,
+public sealed record EventDetailResponse(Guid Id, string Title, DateOnly Date, decimal Total,
     SplitMethod Split, IReadOnlyList<Payment> Payments, IReadOnlyList<Participant> Participants,
     Itemization? Itemization, bool IsAccountedFor, IReadOnlyList<EventPreviewMember> Members, string GroupRevision);
 
@@ -31,7 +31,7 @@ internal sealed class EventValidationException(IReadOnlyList<EventValidationIssu
 }
 
 public sealed record EventPreviewResponse(IReadOnlyList<EventPreviewMember> Members);
-public sealed record EventPreviewMember(int MemberId, decimal Paid, decimal Share, decimal Net);
+public sealed record EventPreviewMember(Guid MemberId, decimal Paid, decimal Share, decimal Net);
 
 /// <summary>Only the creator may change which events count toward active balances.</summary>
 public sealed record EventAccountingRequest([property: JsonRequired] bool IsAccountedFor);

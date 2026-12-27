@@ -15,7 +15,7 @@ public class OutingTests(PostgresFixture postgres) : IClassFixture<PostgresFixtu
     [InlineData("Direct")]
     public async Task Lunch_and_taxi_settle_to_zero_through_http(string mode)
     {
-        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        await using var factory = new MailFactory().WithWebHostBuilder(b =>
             b.UseSetting("ConnectionStrings:Default", postgres.ConnectionString));
         using var client = factory.CreateClient();
         await client.RegisterAsync(mode);
@@ -29,7 +29,7 @@ public class OutingTests(PostgresFixture postgres) : IClassFixture<PostgresFixtu
 
         var group = await Create<GroupResponse>("/groups", new { name = $"Trip {mode}" });
         var url = $"/groups/{group.Id}";
-        async Task<int> Join(string name) =>
+        async Task<Guid> Join(string name) =>
             (await Create<MemberResponse>($"{url}/members", new { name })).Id;
 
         var an = Assert.Single((await client.GetFromJsonAsync<MemberResponse[]>($"{url}/members"))!).Id;
@@ -39,7 +39,7 @@ public class OutingTests(PostgresFixture postgres) : IClassFixture<PostgresFixtu
         var em = await Join("Em");
         var date = new DateOnly(2026, 12, 17);
 
-        async Task AddEvent(string title, int payer, decimal total, params int[] participants)
+        async Task AddEvent(string title, Guid payer, decimal total, params Guid[] participants)
         {
             using var response = await client.PostAsJsonAsync($"{url}/events", new
             {

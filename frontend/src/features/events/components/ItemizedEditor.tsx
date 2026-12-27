@@ -24,7 +24,7 @@ export function ItemizedEditor({ values, members, form, currency, me }: EditorPr
         const { memberIds, amount } = values.items[index] ?? field
         const all = members.map((m) => m.id)
         const selected = new Set(memberIds)
-        const choose = (ids: number[]) => form.setValue(`items.${index}.memberIds`, ids)
+        const choose = (ids: string[]) => form.setValue(`items.${index}.memberIds`, ids)
         const price = parseMinor(amount, currency)
         const total = (price ?? 0) * memberIds.length
         return (

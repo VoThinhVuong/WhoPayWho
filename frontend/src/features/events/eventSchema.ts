@@ -4,8 +4,8 @@ import type { components } from '@/shared/contracts'
 import { parseMinor } from '@/shared/MoneyInput'
 
 export type Schema = components['schemas']
-export type Member = { id: number; name: string }
-const payment = z.object({ memberId: z.number(), amount: z.string() })
+export type Member = { id: string; name: string }
+const payment = z.object({ memberId: z.string(), amount: z.string() })
 const fields = z.object({
   title: z.string(),
   date: z.string(),
@@ -14,12 +14,12 @@ const fields = z.object({
   multiple: z.boolean(),
   payments: z.array(payment),
   split: z.enum(['Equal', 'Exact', 'Percentage', 'Proportional', 'Itemized']),
-  selected: z.array(z.number()),
+  selected: z.array(z.string()),
   amounts: z.record(z.string(), z.string()),
-  coverage: z.record(z.string(), z.number()),
+  coverage: z.record(z.string(), z.string()),
   subtotal: z.string(),
   items: z.array(
-    z.object({ memberIds: z.array(z.number()), amount: z.string(), label: z.string() }),
+    z.object({ memberIds: z.array(z.string()), amount: z.string(), label: z.string() }),
   ),
 })
 export type EventForm = z.infer<typeof fields>
@@ -28,7 +28,7 @@ export type EditorProps = {
   values: EventForm
   members: Member[]
   currency: string
-  me: number
+  me: string
 }
 
 export function eventSchema(currency: string, members: Member[]) {

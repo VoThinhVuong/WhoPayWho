@@ -42,8 +42,30 @@
             <small>15–128 characters</small>
             <input asp-for="Input.Password" type="password" autocomplete="current-password" required minlength="15" maxlength="128">
             <button asp-page-handler="Login">Sign in</button>
+            <label asp-for="Input.Email">Email for registration</label>
+            <input asp-for="Input.Email" type="email" autocomplete="email">
+            <button type="button" id="send">Send verification code</button>
+            <p role="status" id="status"></p>
+            <label asp-for="Input.Code">Email code</label>
+            <input asp-for="Input.Code" autocomplete="one-time-code">
             <button asp-page-handler="Register">Create account</button>
         </form>
+        <script>
+            document.querySelector('#send').onclick = async function () {
+                this.disabled = true;
+                const status = document.querySelector('#status');
+                try {
+                    const fields = new FormData(this.form);
+                    const response = await fetch('/api/auth/send-verification', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': fields.get('__RequestVerificationToken') },
+                        body: JSON.stringify({ email: fields.get('Input.Email') })
+                    });
+                    status.textContent = response.ok ? 'Check your inbox. The code expires in 15 minutes.' : 'Unable to send code.';
+                } catch { status.textContent = 'Unable to send code.'; }
+                finally { this.disabled = false; }
+            };
+        </script>
     }
 </main>
 </body>

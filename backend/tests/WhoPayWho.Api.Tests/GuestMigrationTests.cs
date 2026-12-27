@@ -41,16 +41,31 @@ public class GuestMigrationTests
         }
 
         await using var db = new AppDbContext(options);
+        await db.Database.MigrateAsync("20261225133415_AllowDuplicateGroupNames");
+        var snapshot = """
+            {"preview":{"includedEventIds":[60],"transfers":[{"fromId":50,"toId":40,"amount":12.34}]},
+             "events":[{"id":60,"title":"Legacy","participants":[{"memberId":50,"coveredBy":40}]}],
+             "explanations":[{"member":{"id":40,"name":"Alice"}}],
+             "obligations":[{"id":1,"eventId":60}],"evidence":[{"id":1,"legs":[{"obligationId":1,"transferId":1}]}]}
+            """;
+        await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE groups SET latest_settlement = {snapshot}::jsonb, settled_at = NOW()");
         await db.Database.MigrateAsync();
         var auth = new AuthService(db, hasher);
         var account = await auth.LoginAsync(new Credentials { Username = "alice", Password = password }, default);
-        Assert.Equal(new AccountResponse(10, "Alice", "Registered"), account);
-        var bob = await db.Users.SingleAsync(u => u.Id == 20);
+        Assert.Equal(new AccountResponse(Legacy(1, 10), "Alice", "Registered", true), account);
+        var bob = await db.Users.SingleAsync(u => u.Id == Legacy(1, 20));
         Assert.Equal("Placeholder", bob.Kind);
         Assert.Null(bob.Login);
         Assert.Null(bob.PasswordHash);
         Assert.False(await db.GuestSessions.AnyAsync());
-        var group = await db.Groups.Include(g => g.Memberships).SingleAsync(g => g.Id == 30);
+        var group = await db.Groups.Include(g => g.Memberships).SingleAsync(g => g.Id == Legacy(5, 30));
+        using var converted = System.Text.Json.JsonDocument.Parse(group.LatestSettlement!);
+        var saved = converted.RootElement;
+        Assert.Equal(Legacy(2, 60), saved.GetProperty("preview").GetProperty("includedEventIds")[0].GetGuid());
+        Assert.Equal(Legacy(3, 40), saved.GetProperty("events")[0].GetProperty("participants")[0].GetProperty("coveredBy").GetGuid());
+        Assert.Equal(12.34m, saved.GetProperty("preview").GetProperty("transfers")[0].GetProperty("amount").GetDecimal());
+        Assert.Equal(WhoPayWho.Core.CalculationId.Transfer(1),
+            saved.GetProperty("evidence")[0].GetProperty("legs")[0].GetProperty("transferId").GetGuid());
         Assert.Null(group.CreatorUserId);
         Assert.True(group.RequiresReconciliation);
         Assert.NotNull(group.CurrencyLockedAt);
@@ -59,14 +74,9 @@ public class GuestMigrationTests
         var original = await db.Events.SingleAsync();
         Assert.False(original.IsAccountedFor);
         Assert.Equal(12.34m, original.Total);
-        Assert.Equal([(40, 10), (50, 20)], group.Memberships.OrderBy(m => m.Id).Select(m => (m.Id, m.UserId)));
+        Assert.Equal([(Legacy(3, 40), Legacy(1, 10)), (Legacy(3, 50), Legacy(1, 20))], group.Memberships.OrderBy(m => m.Id).Select(m => (m.Id, m.UserId)));
 
-        // Recreating the old index must fail safely if two groups now share a name.
-        db.Groups.Add(new GroupRow { Name = group.Name });
-        await db.SaveChangesAsync();
-        var error = await Assert.ThrowsAsync<PostgresException>(() =>
-            db.Database.MigrateAsync("20261225122050_SettlementSnapshots"));
-        Assert.Equal(PostgresErrorCodes.UniqueViolation, error.SqlState);
-        Assert.Equal(2, await db.Groups.CountAsync());
     }
+
+    private static Guid Legacy(int kind, int id) => Guid.Parse($"00000000-0000-8000-800{kind}-{id:x12}");
 }

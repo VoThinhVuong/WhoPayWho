@@ -16,7 +16,7 @@ export function PayerEditor({ form, values, members, currency, me }: EditorProps
   const sum = parsed.reduce<number>((n, amount) => n + (amount ?? 0), 0)
   const remaining =
     total !== null && Number.isSafeInteger(sum) && !parsed.includes(null) ? total - sum : null
-  const name = (id: number) =>
+  const name = (id: string) =>
     me === id ? t('shell:you') : (members.find((m) => m.id === id)?.name ?? t('unavailable'))
   const title = t(refund ? 'received' : 'paid')
   function update(index: number, patch: Partial<(typeof payments)[number]>) {
@@ -39,7 +39,7 @@ export function PayerEditor({ form, values, members, currency, me }: EditorProps
             <select
               aria-label={multiple ? title + ' ' + (index + 1) : title}
               value={memberId}
-              onChange={(e) => update(index, { memberId: Number(e.target.value) })}
+              onChange={(e) => update(index, { memberId: String(e.target.value) })}
             >
               {!members.some((m) => m.id === memberId) && (
                 <option value={memberId} disabled>

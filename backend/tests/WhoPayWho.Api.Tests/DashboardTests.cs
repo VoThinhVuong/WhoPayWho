@@ -27,7 +27,7 @@ public class DashboardTests(PostgresFixture postgres) : IClassFixture<PostgresFi
     }
 
     private WebApplicationFactory<Program> App(QueryCounter counter) =>
-        new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        new MailFactory().WithWebHostBuilder(b =>
         {
             b.UseSetting("ConnectionStrings:Default", postgres.ConnectionString);
             b.ConfigureServices(s => s.ConfigureDbContext<AppDbContext>(o => o.AddInterceptors(counter)));
@@ -39,10 +39,10 @@ public class DashboardTests(PostgresFixture postgres) : IClassFixture<PostgresFi
     private static async Task<GroupResponse> Group(HttpClient client, string name, string currency = "VND") =>
         await Read<GroupResponse>(await client.PostAsJsonAsync("/groups", new { name, currency }));
 
-    private static async Task<int> Spot(HttpClient client, int group, string name) =>
+    private static async Task<Guid> Spot(HttpClient client, Guid group, string name) =>
         (await Read<MemberResponse>(await client.PostAsJsonAsync($"/groups/{group}/members", new { name }))).Id;
 
-    private static async Task<string> Charge(HttpClient client, int group, int payer, int participant, int total)
+    private static async Task<string> Charge(HttpClient client, Guid group, Guid payer, Guid participant, int total)
     {
         using var result = await client.PostAsJsonAsync($"/groups/{group}/events", new
         {
@@ -97,7 +97,7 @@ public class DashboardTests(PostgresFixture postgres) : IClassFixture<PostgresFi
     }
 
     private record Invitation(string Token);
-    private record Pending(int ClaimId, string ReviewVersion);
+    private record Pending(Guid ClaimId, string ReviewVersion);
 
     [Fact]
     public async Task Claimed_member_keeps_identity_and_history_without_gaining_management_rights()

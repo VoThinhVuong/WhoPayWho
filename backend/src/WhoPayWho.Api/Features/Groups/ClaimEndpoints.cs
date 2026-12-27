@@ -40,13 +40,13 @@ public static class ClaimEndpoints
         {
             var http = invocation.HttpContext;
             var db = http.RequestServices.GetRequiredService<AppDbContext>();
-            var groupId = int.Parse(http.Request.RouteValues["groupId"]!.ToString()!);
+            var groupId = Guid.Parse(http.Request.RouteValues["groupId"]!.ToString()!);
             var userId = UserId(http.User);
             if (!await db.Groups.AnyAsync(g => g.Id == groupId && g.CreatorUserId == userId, http.RequestAborted))
                 return Results.NotFound();
             return await next(invocation);
         });
-        claims.MapGet("", (int groupId, AppDbContext db, CancellationToken ct) =>
+        claims.MapGet("", (Guid groupId, AppDbContext db, CancellationToken ct) =>
             db.Memberships.Where(m => m.GroupId == groupId && m.User.Kind == "Placeholder")
                 .OrderBy(m => m.Id).Select(m => new
                 {
@@ -54,9 +54,9 @@ public static class ClaimEndpoints
                     Active = db.MembershipClaims.Any(c => c.MembershipId == m.Id && c.ExpectedUserId == m.UserId &&
                         c.RevokedAt == null && c.ConsumedAt == null && c.ExpiresAt > DateTime.UtcNow)
                 }).ToListAsync(ct));
-        claims.MapPost("/{memberId:int}", (int groupId, int memberId, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
+        claims.MapPost("/{memberId:guid}", (Guid groupId, Guid memberId, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
             ChangeLink(groupId, memberId, UserId(user), false, db, ct));
-        claims.MapDelete("/{memberId:int}", (int groupId, int memberId, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
+        claims.MapDelete("/{memberId:guid}", (Guid groupId, Guid memberId, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
             ChangeLink(groupId, memberId, UserId(user), true, db, ct));
     }
 
@@ -80,11 +80,11 @@ public static class ClaimEndpoints
     }
 
     // All mutations lock the group before this membership, including concurrent reissues and redemptions.
-    private static Task<MembershipRow?> LockMember(AppDbContext db, int id, int groupId, CancellationToken ct) =>
+    private static Task<MembershipRow?> LockMember(AppDbContext db, Guid id, Guid groupId, CancellationToken ct) =>
         db.Memberships.FromSql($"SELECT * FROM memberships WHERE id = {id} AND group_id = {groupId} FOR UPDATE")
             .SingleOrDefaultAsync(ct);
 
-    private static async Task<IResult> ChangeLink(int groupId, int memberId, int creator, bool revoke,
+    private static async Task<IResult> ChangeLink(Guid groupId, Guid memberId, Guid creator, bool revoke,
         AppDbContext db, CancellationToken ct)
     {
         var member = await LockMember(db, memberId, groupId, ct);
@@ -115,10 +115,10 @@ public static class ClaimEndpoints
     }
 
     public sealed record StartClaim(string? Token);
-    public sealed record ConfirmClaim(int ClaimId, int AccountId, string ReviewVersion);
-    public sealed record ClaimPreview(int ClaimId, string MemberName, string GroupName, string ReviewVersion);
-    public sealed record ClaimResult(int GroupId, int MemberId);
-    private sealed record Spot(int ClaimId, int GroupId, int MemberId, string GroupName, string MemberName)
+    public sealed record ConfirmClaim(Guid ClaimId, Guid AccountId, string ReviewVersion);
+    public sealed record ClaimPreview(Guid ClaimId, string MemberName, string GroupName, string ReviewVersion);
+    public sealed record ClaimResult(Guid GroupId, Guid MemberId);
+    private sealed record Spot(Guid ClaimId, Guid GroupId, Guid MemberId, string GroupName, string MemberName)
     {
         public string ReviewVersion => Hash($"{ClaimId}:{GroupName.Length}:{GroupName}{MemberName}");
     }
@@ -214,5 +214,5 @@ public static class ClaimEndpoints
     private static string NewToken() => WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     private static string CacheKey(string handle) => "wpw:claim:" + Hash(handle);
-    private static int UserId(ClaimsPrincipal user) => int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    private static Guid UserId(ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
 }

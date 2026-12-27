@@ -1,3 +1,4 @@
+import { EmailFields, PasswordHelp, verification } from './EmailFields'
 import { useEffect, useRef, useState } from 'react'
 import { returnPath } from '@/shared/returnPath'
 import { Link, useSearchParams } from 'react-router'
@@ -177,12 +178,14 @@ export default function LoginPage({ user, onSessionChange }: Props) {
                       const fields = new FormData(event.currentTarget)
                       void changeSession(() =>
                         post('upgrade', {
+                          ...verification(fields),
                           username: String(fields.get('username')),
                           password: String(fields.get('password')),
                         }),
                       )
                     }}
                   >
+                    <EmailFields />
                     <label>
                       {t('username')}
                       <input
@@ -222,6 +225,7 @@ export default function LoginPage({ user, onSessionChange }: Props) {
             >
               {t('signOut')}
             </button>
+            {user.needsEmail && <PasswordHelp attach />}
             <InstallationHelp account />
             {discard}
             {error && <p role="alert">{t(error)}</p>}
@@ -232,6 +236,7 @@ export default function LoginPage({ user, onSessionChange }: Props) {
           alternatives={
             <div className="wpw-options">
               {googleButton}
+              <PasswordHelp />
               {guest ? (
                 <form
                   onSubmit={(event) => {
@@ -259,8 +264,15 @@ export default function LoginPage({ user, onSessionChange }: Props) {
           busy={busy}
           submitDisabled={!allowed}
           error={error ? t(error) : ''}
-          onSubmit={(name, password, register) =>
-            changeSession(() => authenticate(name, password, register))
+          onSubmit={(name, password, register, fields) =>
+            changeSession(() =>
+              authenticate(
+                name,
+                password,
+                register,
+                register && fields ? verification(fields) : undefined,
+              ),
+            )
           }
         />
       )}

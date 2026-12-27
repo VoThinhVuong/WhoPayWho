@@ -32,6 +32,11 @@ services:
       - account-keys:/home/app/.aspnet/DataProtection-Keys
     environment:
       <<: *database
+      Smtp__Host: ${SMTP_HOST:-}
+      Smtp__Port: ${SMTP_PORT:-587}
+      Smtp__Username: ${SMTP_USERNAME:-}
+      Smtp__Password: ${SMTP_PASSWORD:-}
+      Smtp__From: ${SMTP_FROM:-}
       Authentication__Google__ClientId: ${GOOGLE_CLIENT_ID:-}
       Authentication__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
       Authentication__Google__CallbackUrl: ${GOOGLE_CALLBACK_URL:-}

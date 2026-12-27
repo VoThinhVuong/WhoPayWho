@@ -7,7 +7,7 @@ internal static class GuestUpgrade
 {
     // Both upgrade flows update the account first, then revoke within the same transaction.
     // If logout won the race, the caller must roll back instead of completing the upgrade.
-    internal static async Task<bool> RevokeSessionsAsync(AppDbContext db, int id, string hash, CancellationToken ct)
+    internal static async Task<bool> RevokeSessionsAsync(AppDbContext db, Guid id, string hash, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
         var active = db.GuestSessions.Where(s => s.UserId == id && s.RevokedAt == null);

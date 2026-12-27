@@ -7,9 +7,9 @@ export function ParticipantPicker(props: EditorProps) {
   const { form, values, members } = props
   const { t } = useTranslation('split')
   const { selected, split } = values
-  function choose(ids: number[]) {
+  function choose(ids: string[]) {
     // Dropping a participant also releases their cover, so they may cover another member.
-    const coverage = Object.fromEntries(ids.map((id) => [id, values.coverage[id] || 0]))
+    const coverage = Object.fromEntries(ids.map((id) => [id, values.coverage[id] || '']))
     form.setValue('coverage', coverage)
     form.setValue('selected', ids)
   }

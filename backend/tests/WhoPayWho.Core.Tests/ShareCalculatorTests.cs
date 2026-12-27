@@ -4,7 +4,7 @@ namespace WhoPayWho.Core.Tests;
 
 public class ShareCalculatorTests
 {
-    private static void AssertShares(Event e, params (int Id, decimal Share)[] expected)
+    private static void AssertShares(Event e, params (Guid Id, decimal Share)[] expected)
     {
         var shares = ShareCalculator.Shares(e);
         foreach (var (id, share) in expected) Assert.Equal(share, shares[id]);

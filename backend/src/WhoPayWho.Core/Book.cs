@@ -16,7 +16,7 @@ public record Book(IReadOnlyList<Group> Groups)
     {
         name = RequireName(name);
         if (Groups.Any(g => SameName(g.Name, name))) throw new DomainException($"A group named '{name}' already exists.");
-        var id = Groups.Count == 0 ? 1 : Groups.Max(g => g.Id) + 1;
+        var id = OrderedId.Next();
         return new([.. Groups, new Group(id, name, [], [])]);
     }
 
@@ -27,7 +27,7 @@ public record Book(IReadOnlyList<Group> Groups)
         if (group.Members.Any(m => SameName(m.Name, name)))
             throw new DomainException($"A member named '{name}' already exists in '{group.Name}'.");
         GroupCapacity.Validate(group.Members.Count + 1);
-        var id = group.Members.Count == 0 ? 1 : group.Members.Max(m => m.Id) + 1;
+        var id = OrderedId.Next();
         return Replace(group with { Members = [.. group.Members, new Member(id, name)] });
     }
 
@@ -37,11 +37,11 @@ public record Book(IReadOnlyList<Group> Groups)
         var group = FindGroup(groupName);
         var errors = EventValidator.Validate(group.Members, e, group.Currency);
         if (errors.Count > 0) throw new DomainException(errors);
-        var id = group.Events.Count == 0 ? 1 : group.Events.Max(x => x.Id) + 1;
+        var id = OrderedId.Next();
         return Replace(group with { Events = [.. group.Events, e with { Id = id }] });
     }
 
-    public Book RemoveEvent(string groupName, int eventId)
+    public Book RemoveEvent(string groupName, Guid eventId)
     {
         var group = FindGroup(groupName);
         if (group.Events.All(e => e.Id != eventId)) throw new DomainException($"No event {eventId} in '{group.Name}'.");

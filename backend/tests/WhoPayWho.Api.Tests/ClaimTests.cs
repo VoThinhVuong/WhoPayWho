@@ -14,10 +14,10 @@ public class ClaimTests(PostgresFixture postgres) : IClassFixture<PostgresFixtur
     private const string Pending = "/api/claims/pending";
     private const string Confirm = "/api/claims/confirm";
     private record Invitation(string Token);
-    private record Preview(int ClaimId, string MemberName, string ReviewVersion);
+    private record Preview(Guid ClaimId, string MemberName, string ReviewVersion);
 
     private WebApplicationFactory<Program> CreateApp() =>
-        new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        new MailFactory().WithWebHostBuilder(b =>
             b.UseSetting("ConnectionStrings:Default", postgres.ConnectionString));
 
     private static async Task<T> Create<T>(HttpClient client, string path, string name)

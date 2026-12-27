@@ -13,18 +13,18 @@ const group = {
   currency: 'USD',
   mode: 'Simplified',
   isCreator: true,
-  myMembershipId: 9,
+  myMembershipId: '9',
 }
 
-const events = [{ id: 1, title: 'Refund', total: -12.5, date: '2026-09-03' }]
+const events = [{ id: '1', title: 'Refund', total: -12.5, date: '2026-09-03' }]
 const members = [
-  { id: 9, name: 'Bob' },
-  { id: 10, name: 'Alice' },
-  { id: 11, name: 'Placeholder Chi' },
+  { id: '9', name: 'Bob' },
+  { id: '10', name: 'Alice' },
+  { id: '11', name: 'Placeholder Chi' },
 ]
 const transfers = [
-  { fromId: 9, toId: 10, amount: 2.25 },
-  { fromId: 11, toId: 10, amount: 3 },
+  { fromId: '9', toId: '10', amount: 2.25 },
+  { fromId: '11', toId: '10', amount: 3 },
 ]
 
 function preview(mode = 'Simplified', included = true) {
@@ -61,11 +61,11 @@ type Fixture = {
 
 function mount(path: string, fixture: Fixture = {}) {
   const groupData = fixture.group ?? group
-  setSession({ id: 8, name: 'Bob', kind: 'Guest' })
-  queryClient.setQueryData(['groups', 8, '7', 'detail'], groupData)
+  setSession({ id: '8', name: 'Bob', kind: 'Guest' })
+  queryClient.setQueryData(['groups', '8', '7', 'detail'], groupData)
   const fetch = vi.fn((url: string, init: RequestInit) => {
     if (url === '/groups/7') return Response.json(groupData)
-    if (url === '/api/auth/me') return Response.json({ id: 8, name: 'Bob', kind: 'Guest' })
+    if (url === '/api/auth/me') return Response.json({ id: '8', name: 'Bob', kind: 'Guest' })
     if (url === '/api/auth/csrf') return Response.json({ token: 'csrf' })
     if (url === '/groups/7/settlements/finalise') {
       return fixture.finalise?.() ?? Response.json(snapshot())
@@ -252,7 +252,7 @@ it('closes confirmation when the preview refreshes with a different version', as
   await user.click(screen.getByRole('button', { name: 'Finalise' }))
   expect(screen.getByRole('dialog')).toBeVisible()
   act(() => {
-    queryClient.setQueryData(['groups', 8, '7', 'settlements', 'preview', 'Simplified'], {
+    queryClient.setQueryData(['groups', '8', '7', 'settlements', 'preview', 'Simplified'], {
       ...preview(),
       previewVersion: 'new-version',
     })

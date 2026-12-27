@@ -2,13 +2,13 @@ namespace WhoPayWho.Core;
 
 internal static class EvidenceBuilder
 {
-    public static IReadOnlyList<SettlementEvidence> Build(IReadOnlyDictionary<int, decimal> balances,
+    public static IReadOnlyList<SettlementEvidence> Build(IReadOnlyDictionary<Guid, decimal> balances,
         DirectObligations direct, IReadOnlyList<Transfer> transfers, CancellationToken cancellationToken)
     {
         var evidence = new List<SettlementEvidence>(direct.Cancellations);
         var obligations = direct.Residuals.Select(portion => new Edge(portion.Obligation.Leg, portion.Amount)).ToArray();
         var reversed = transfers.Select((transfer, index) => new Edge(
-            new(transfer.ToId, transfer.FromId, null, index + 1), transfer.Amount)).ToArray();
+            new(transfer.ToId, transfer.FromId, null, CalculationId.Transfer(index + 1)), transfer.Amount)).ToArray();
 
         // Preserve familiar pairs before decomposing the rest of the graph.
         var byPair = obligations.GroupBy(edge => (edge.Leg.FromId, edge.Leg.ToId))
@@ -28,9 +28,9 @@ internal static class EvidenceBuilder
         var outgoing = obligations.Concat(reversed).Where(edge => edge.Amount > 0)
             .GroupBy(edge => edge.Leg.FromId).OrderBy(edges => edges.Key)
             .ToDictionary(edges => edges.Key, edges => new Queue<Edge>(edges));
-        var positions = new Dictionary<int, int>(balances.Count);
+        var positions = new Dictionary<Guid, int>(balances.Count);
         var path = new List<Edge>(balances.Count);
-        Edge? Next(int from)
+        Edge? Next(Guid from)
         {
             if (!outgoing.TryGetValue(from, out var edges)) return null;
             while (edges.TryPeek(out var edge))
@@ -77,11 +77,11 @@ internal static class EvidenceBuilder
             // Start at an obligation so direct and chain evidence reads in payment order.
             var start = transferCount == 1 ? Array.FindIndex(cycle, edge => edge.Leg.TransferId is not null) + 1 : 0;
             var legs = Enumerable.Range(0, cycle.Length).Select(i => cycle[(start + i) % cycle.Length].Leg).ToArray();
-            evidence.Add(new(evidence.Count + 1, kind, amount, Array.AsReadOnly(legs)));
+            evidence.Add(new(CalculationId.Evidence(evidence.Count + 1), kind, amount, Array.AsReadOnly(legs)));
         }
     }
 
-    private static void Verify(IReadOnlyDictionary<int, decimal> balances, IReadOnlyList<AttributedObligation> obligations,
+    private static void Verify(IReadOnlyDictionary<Guid, decimal> balances, IReadOnlyList<AttributedObligation> obligations,
         IReadOnlyList<Transfer> transfers, IReadOnlyList<SettlementEvidence> evidence, CancellationToken cancellationToken)
     {
         var originalAmounts = obligations.Select(o => o.Amount).ToArray();
@@ -96,11 +96,11 @@ internal static class EvidenceBuilder
                 if (cycle.Amount <= 0 || leg.FromId == leg.ToId ||
                     leg.ToId != cycle.Legs[(i + 1) % cycle.Legs.Count].FromId)
                     throw Incomplete();
-                if (leg.ObligationId is int id)
+                if (leg.ObligationId is Guid id)
                 {
-                    var source = obligations[id - 1];
+                    var source = obligations[CalculationId.Index(id)];
                     if (source.FromId != leg.FromId || source.ToId != leg.ToId) throw Incomplete();
-                    originalAmounts[id - 1] -= cycle.Amount;
+                    originalAmounts[CalculationId.Index(id)] -= cycle.Amount;
                     // Cancellations have no net effect. Omitting them avoids
                     // large transient sums when old obligations offset each other.
                     if (cycle.Kind != EvidenceKind.Cancellation)
@@ -109,11 +109,11 @@ internal static class EvidenceBuilder
                         replay[source.ToId] += cycle.Amount;
                     }
                 }
-                else if (leg.TransferId is int transferId)
+                else if (leg.TransferId is Guid transferId)
                 {
-                    var transfer = transfers[transferId - 1];
+                    var transfer = transfers[CalculationId.Index(transferId)];
                     if (transfer.FromId != leg.ToId || transfer.ToId != leg.FromId) throw Incomplete();
-                    transferAmounts[transferId - 1] -= cycle.Amount;
+                    transferAmounts[CalculationId.Index(transferId)] -= cycle.Amount;
                 }
                 else throw Incomplete();
             }

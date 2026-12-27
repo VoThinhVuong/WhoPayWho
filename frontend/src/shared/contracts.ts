@@ -35,6 +35,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EmailRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/google": {
         parameters: {
             query?: never;
@@ -377,6 +414,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CodeRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/send-verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EmailRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/upgrade": {
         parameters: {
             query?: never;
@@ -396,6 +507,43 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": components["schemas"]["Credentials"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CodeRequest"];
                 };
             };
             responses: {
@@ -662,7 +810,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    groupId: number;
+                    groupId: string;
                 };
                 cookie?: never;
             };
@@ -693,7 +841,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    groupId: number;
+                    groupId: string;
                 };
                 cookie?: never;
             };
@@ -746,7 +894,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    groupId: number;
+                    groupId: string;
                 };
                 cookie?: never;
             };
@@ -800,7 +948,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    groupId: number;
+                    groupId: string;
                 };
                 cookie?: never;
             };
@@ -837,7 +985,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    groupId: number;
+                    groupId: string;
                 };
                 cookie?: never;
             };
@@ -849,7 +997,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AnonymousTypeOfintAndstringAndboolean"][];
+                        "application/json": components["schemas"]["AnonymousTypeOfGuidAndstringAndboolean"][];
                     };
                 };
             };
@@ -876,8 +1024,8 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    groupId: number;
-                    memberId: number;
+                    groupId: string;
+                    memberId: string;
                 };
                 cookie?: never;
             };
@@ -897,8 +1045,8 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    groupId: number;
-                    memberId: number;
+                    groupId: string;
+                    memberId: string;
                 };
                 cookie?: never;
             };
@@ -930,7 +1078,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    groupId: number;
+                    groupId: string;
                 };
                 cookie?: never;
             };
@@ -977,7 +1125,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    groupId: number;
+                    groupId: string;
                 };
                 cookie?: never;
             };
@@ -1008,7 +1156,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    groupId: number;
+                    groupId: string;
                 };
                 cookie?: never;
             };
@@ -1064,8 +1212,8 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    groupId: number;
-                    id: number;
+                    groupId: string;
+                    id: string;
                 };
                 cookie?: never;
             };
@@ -1095,8 +1243,8 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    groupId: number;
-                    id: number;
+                    groupId: string;
+                    id: string;
                 };
                 cookie?: never;
             };
@@ -1149,8 +1297,8 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    groupId: number;
-                    id: number;
+                    groupId: string;
+                    id: string;
                 };
                 cookie?: never;
             };
@@ -1205,8 +1353,8 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    groupId: number;
-                    id: number;
+                    groupId: string;
+                    id: string;
                 };
                 cookie?: never;
             };
@@ -1260,7 +1408,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    groupId: number;
+                    groupId: string;
                 };
                 cookie?: never;
             };
@@ -1316,7 +1464,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    groupId: number;
+                    groupId: string;
                 };
                 cookie?: never;
             };
@@ -1339,7 +1487,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    groupId: number;
+                    groupId: string;
                 };
                 cookie?: never;
             };
@@ -1396,8 +1544,8 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    groupId: number;
-                    id: number;
+                    groupId: string;
+                    id: string;
                 };
                 cookie?: never;
             };
@@ -1428,8 +1576,8 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    groupId: number;
-                    id: number;
+                    groupId: string;
+                    id: string;
                 };
                 cookie?: never;
             };
@@ -1469,8 +1617,8 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    groupId: number;
-                    id: number;
+                    groupId: string;
+                    id: string;
                 };
                 cookie?: never;
             };
@@ -1542,8 +1690,8 @@ export interface paths {
                 };
                 header?: never;
                 path: {
-                    groupId: number;
-                    id: number;
+                    groupId: string;
+                    id: string;
                 };
                 cookie?: never;
             };
@@ -1607,7 +1755,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    groupId: number;
+                    groupId: string;
                 };
                 cookie?: never;
             };
@@ -1667,7 +1815,7 @@ export interface paths {
                 };
                 header?: never;
                 path: {
-                    groupId: number;
+                    groupId: string;
                 };
                 cookie?: never;
             };
@@ -1725,7 +1873,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    groupId: number;
+                    groupId: string;
                 };
                 cookie?: never;
             };
@@ -1801,7 +1949,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    groupId: number;
+                    groupId: string;
                 };
                 cookie?: never;
             };
@@ -1838,60 +1986,67 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         AccountResponse: {
-            /** Format: int32 */
-            id: number | string;
+            /** Format: uuid */
+            id: string;
             /** @default Registered */
             kind?: string;
             name: string;
+            /** @default false */
+            needsEmail?: boolean;
         };
         AddMembersRequest: {
             names: string[];
         };
-        AnonymousTypeOfintAndstringAndboolean: {
+        AnonymousTypeOfGuidAndstringAndboolean: {
             active: boolean;
-            /** Format: int32 */
-            id: number | string;
+            /** Format: uuid */
+            id: string;
             name: null | string;
         };
         AttributedObligation: {
             /** Format: double */
             amount: number | string;
-            /** Format: int32 */
-            eventId: null | number | string;
-            /** Format: int32 */
-            fromId: number | string;
-            /** Format: int32 */
-            id: number | string;
-            /** Format: int32 */
-            repaymentId: null | number | string;
-            /** Format: int32 */
-            toId: number | string;
+            /** Format: uuid */
+            eventId: null | string;
+            /** Format: uuid */
+            fromId: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            repaymentId: null | string;
+            /** Format: uuid */
+            toId: string;
         };
         BalanceResponse: {
             /** Format: double */
             balance: number | string;
-            /** Format: int32 */
-            memberId: number | string;
+            /** Format: uuid */
+            memberId: string;
             name: string;
         };
         ClaimPreview: {
-            /** Format: int32 */
-            claimId: number | string;
+            /** Format: uuid */
+            claimId: string;
             groupName: string;
             memberName: string;
             reviewVersion: string;
         };
         ClaimResult: {
-            /** Format: int32 */
-            groupId: number | string;
-            /** Format: int32 */
-            memberId: number | string;
+            /** Format: uuid */
+            groupId: string;
+            /** Format: uuid */
+            memberId: string;
+        };
+        CodeRequest: {
+            code: string;
+            email: string;
+            password: string;
         };
         ConfirmClaim: {
-            /** Format: int32 */
-            accountId: number | string;
-            /** Format: int32 */
-            claimId: number | string;
+            /** Format: uuid */
+            accountId: string;
+            /** Format: uuid */
+            claimId: string;
             reviewVersion: string;
         };
         CreateEventRequest: {
@@ -1915,6 +2070,8 @@ export interface components {
             name: null | string;
         };
         Credentials: {
+            code?: null | string;
+            email?: null | string;
             password: string;
             username: string;
         };
@@ -1932,20 +2089,20 @@ export interface components {
             /** Format: double */
             balance: number | string;
             currency: string;
-            /** Format: int32 */
-            id: number | string;
+            /** Format: uuid */
+            id: string;
             isCreator: boolean;
             /** Format: int32 */
             memberCount: number | string;
-            /** Format: int32 */
-            myMembershipId: number | string;
+            /** Format: uuid */
+            myMembershipId: string;
             name: string;
             /** Format: int32 */
             uncheckedEventCount: number | string;
         };
         DashboardResponse: {
             groups: components["schemas"]["DashboardGroup"][];
-            groupsPendingReview: (number | string)[];
+            groupsPendingReview: string[];
             totals: components["schemas"]["CurrencyTotals"][];
         };
         DeleteGroupRequest: {
@@ -1955,8 +2112,8 @@ export interface components {
         DeletionPreview: {
             /** Format: int32 */
             eventCount: number | string;
-            /** Format: int32 */
-            groupId: number | string;
+            /** Format: uuid */
+            groupId: string;
             hasSnapshot: boolean;
             /** Format: int32 */
             invitationCount: number | string;
@@ -1967,11 +2124,14 @@ export interface components {
             name: string;
             reviewVersion: string;
         };
+        EmailRequest: {
+            email: string;
+        };
         Event: {
             /** Format: date */
             date: string;
-            /** Format: int32 */
-            id: number | string;
+            /** Format: uuid */
+            id: string;
             itemization?: null | components["schemas"]["Itemization"];
             participants: components["schemas"]["Participant"][];
             payments: components["schemas"]["Payment"][];
@@ -1987,8 +2147,8 @@ export interface components {
             /** Format: date */
             date: string;
             groupRevision: string;
-            /** Format: int32 */
-            id: number | string;
+            /** Format: uuid */
+            id: string;
             isAccountedFor: boolean;
             itemization: null | components["schemas"]["Itemization"];
             members: components["schemas"]["EventPreviewMember"][];
@@ -2000,8 +2160,8 @@ export interface components {
             total: number | string;
         };
         EventPreviewMember: {
-            /** Format: int32 */
-            memberId: number | string;
+            /** Format: uuid */
+            memberId: string;
             /** Format: double */
             net: number | string;
             /** Format: double */
@@ -2015,8 +2175,8 @@ export interface components {
         EventResponse: {
             /** Format: date */
             date: string;
-            /** Format: int32 */
-            id: number | string;
+            /** Format: uuid */
+            id: string;
             isAccountedFor: boolean;
             itemization: null | components["schemas"]["Itemization"];
             participants: components["schemas"]["Participant"][];
@@ -2031,8 +2191,8 @@ export interface components {
             field: string;
             /** Format: int32 */
             itemIndex?: null | number | string;
-            /** Format: int32 */
-            memberId?: null | number | string;
+            /** Format: uuid */
+            memberId?: null | string;
             message: string;
         };
         EventValidationProblem: {
@@ -2048,26 +2208,26 @@ export interface components {
         /** @enum {unknown} */
         EvidenceKind: "Cancellation" | "Direct" | "Chain" | "Reassignment";
         EvidenceLeg: {
-            /** Format: int32 */
-            fromId: number | string;
-            /** Format: int32 */
-            obligationId: null | number | string;
-            /** Format: int32 */
-            toId: number | string;
-            /** Format: int32 */
-            transferId: null | number | string;
+            /** Format: uuid */
+            fromId: string;
+            /** Format: uuid */
+            obligationId: null | string;
+            /** Format: uuid */
+            toId: string;
+            /** Format: uuid */
+            transferId: null | string;
         };
         ExplainedTransferResponse: {
             note: null | string;
             transfer: components["schemas"]["Transfer"];
-            /** Format: int32 */
-            transferId?: null | number | string;
+            /** Format: uuid */
+            transferId?: null | string;
         };
         ExplanationLine: {
             /** Format: date */
             date: string;
-            /** Format: int32 */
-            eventId: number | string;
+            /** Format: uuid */
+            eventId: string;
             items: components["schemas"]["Item"][];
             /** Format: double */
             net: number | string;
@@ -2096,12 +2256,12 @@ export interface components {
         GroupResponse: {
             currency: null | string;
             currencyLocked: boolean;
-            /** Format: int32 */
-            id: number | string;
+            /** Format: uuid */
+            id: string;
             isCreator: boolean;
             mode: string;
-            /** Format: int32 */
-            myMembershipId: number | string;
+            /** Format: uuid */
+            myMembershipId: string;
             name: string;
             requiresReconciliation: boolean;
         };
@@ -2111,8 +2271,8 @@ export interface components {
         IncludedEventSummary: {
             /** Format: date */
             date: string;
-            /** Format: int32 */
-            id: number | string;
+            /** Format: uuid */
+            id: string;
             title: string;
             /** Format: double */
             total: number | string;
@@ -2122,8 +2282,8 @@ export interface components {
             amount: number | string;
             /** @default  */
             label?: string;
-            /** Format: int32 */
-            memberId: number | string;
+            /** Format: uuid */
+            memberId: string;
         };
         Itemization: {
             items: components["schemas"]["Item"][];
@@ -2144,7 +2304,7 @@ export interface components {
             currency: string;
             evidence: components["schemas"]["SettlementEvidence"][];
             groupRevision: string;
-            includedEventIds: (number | string)[];
+            includedEventIds: string[];
             includedEvents: components["schemas"]["IncludedEventSummary"][];
             members: components["schemas"]["Member"][];
             mode: string;
@@ -2154,24 +2314,24 @@ export interface components {
             transfers: components["schemas"]["Transfer"][];
         };
         Member: {
-            /** Format: int32 */
-            id: number | string;
+            /** Format: uuid */
+            id: string;
             name: string;
         };
         MemberResponse: {
             canRemove: boolean;
             canRename: boolean;
-            /** Format: int32 */
-            id: number | string;
+            /** Format: uuid */
+            id: string;
             isCreator: boolean;
             isPlaceholder: boolean;
             name: string;
         };
         Participant: {
-            /** Format: int32 */
-            coveredBy?: null | number | string;
-            /** Format: int32 */
-            memberId: number | string;
+            /** Format: uuid */
+            coveredBy?: null | string;
+            /** Format: uuid */
+            memberId: string;
             /**
              * Format: double
              * @default 0
@@ -2181,8 +2341,8 @@ export interface components {
         Payment: {
             /** Format: double */
             amount: number | string;
-            /** Format: int32 */
-            memberId: number | string;
+            /** Format: uuid */
+            memberId: string;
         };
         ProblemDetails: {
             detail?: null | string;
@@ -2195,8 +2355,8 @@ export interface components {
         SettlementEvidence: {
             /** Format: double */
             amount: number | string;
-            /** Format: int32 */
-            id: number | string;
+            /** Format: uuid */
+            id: string;
             kind: components["schemas"]["EvidenceKind"];
             legs: components["schemas"]["EvidenceLeg"][];
         };
@@ -2204,7 +2364,7 @@ export interface components {
         SettlementMode: "Simplified" | "Direct" | null;
         SettlementResponse: {
             currency: string;
-            includedEventIds: (number | string)[];
+            includedEventIds: string[];
             mode: string;
             note: null | string;
             previewVersion: string;
@@ -2229,10 +2389,10 @@ export interface components {
         Transfer: {
             /** Format: double */
             amount: number | string;
-            /** Format: int32 */
-            fromId: number | string;
-            /** Format: int32 */
-            toId: number | string;
+            /** Format: uuid */
+            fromId: string;
+            /** Format: uuid */
+            toId: string;
         };
         UpdateGroupRequest: {
             currency?: null | string;

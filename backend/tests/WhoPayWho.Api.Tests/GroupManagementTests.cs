@@ -17,7 +17,7 @@ namespace WhoPayWho.Api.Tests;
 public class GroupManagementTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
     private WebApplicationFactory<Program> App() =>
-        new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        new MailFactory().WithWebHostBuilder(builder =>
             builder.UseSetting("ConnectionStrings:Default", postgres.ConnectionString));
 
     private static async Task<T> Read<T>(HttpResponseMessage response) =>

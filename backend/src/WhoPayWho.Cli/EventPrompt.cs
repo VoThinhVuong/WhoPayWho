@@ -58,7 +58,7 @@ public static class EventPrompt
         var unknownCovered = covered.Keys.Except(participants.Select(p => p.MemberId)).ToList();
         if (unknownCovered.Count > 0) throw new FormatException("Only participants can be covered.");
 
-        return new Event(0, title, date, total, split, payments, participants, itemization);
+        return new Event(default, title, date, total, split, payments, participants, itemization);
     }
 
     public static T ParseName<T>(string text) where T : struct, Enum =>

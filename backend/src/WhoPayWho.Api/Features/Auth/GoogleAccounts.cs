@@ -36,7 +36,7 @@ internal sealed class GoogleAccounts(AppDbContext db)
     }
 
     public async Task<AccountResponse?> LinkAsync(
-        int userId, string sessionHash, string subject, string? email, CancellationToken ct)
+        Guid userId, string sessionHash, string subject, string? email, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var user = await db.Users.SingleOrDefaultAsync(u => u.Id == userId && u.Kind == "Guest", ct);

@@ -112,7 +112,7 @@ public class SchemaTests(PostgresFixture postgres) : IClassFixture<PostgresFixtu
         return group;
     }
 
-    private static EventRow NewEvent(int groupId, int payerId) => new()
+    private static EventRow NewEvent(Guid groupId, Guid payerId) => new()
     {
         GroupId = groupId,
         Title = "Taxi",

@@ -61,7 +61,7 @@ Content-Type: application/json
 {"name":"Anh"}
 
 ### Missing group (404)
-GET {{base}}/groups/0
+GET {{base}}/groups/00000000-0000-0000-0000-000000000000
 
 ### Add a second member
 # @name binh
@@ -82,8 +82,8 @@ Content-Type: application/json
   "date": "2026-12-17",
   "total": 90,
   "split": "Equal",
-  "payments": [{"memberId": {{member.response.body.$.id}}, "amount": 90}],
-  "participants": [{"memberId": {{member.response.body.$.id}}}, {"memberId": {{binh.response.body.$.id}}}]
+  "payments": [{"memberId": "{{member.response.body.$.id}}", "amount": 90}],
+  "participants": [{"memberId": "{{member.response.body.$.id}}"}, {"memberId": "{{binh.response.body.$.id}}"}]
 }
 
 ### List events

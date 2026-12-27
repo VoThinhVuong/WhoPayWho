@@ -16,21 +16,21 @@ internal static class CurrencyRules
     };
 }
 
-public record Member(int Id, string Name);
+public record Member(Guid Id, string Name);
 
-public record Payment(int MemberId, decimal Amount);
+public record Payment(Guid MemberId, decimal Amount);
 
 // Value: unused (Equal, Itemized), amount (Exact), percent (Percentage), pre-charge subtotal (Proportional)
-public record Participant(int MemberId, decimal Value = 0, int? CoveredBy = null);
+public record Participant(Guid MemberId, decimal Value = 0, Guid? CoveredBy = null);
 
 // Something one member ordered for themselves, at its menu price.
-public record Item(int MemberId, decimal Amount, string Label = "");
+public record Item(Guid MemberId, decimal Amount, string Label = "");
 
 // Subtotal is the bill before tax, service or discount. What items leave over is shared by the participants.
 public record Itemization(decimal Subtotal, IReadOnlyList<Item> Items);
 
 public record Event(
-    int Id,
+    Guid Id,
     string Title,
     DateOnly Date,
     decimal Total,
@@ -40,7 +40,7 @@ public record Event(
     Itemization? Itemization = null);
 
 public record Group(
-    int Id,
+    Guid Id,
     string Name,
     IReadOnlyList<Member> Members,
     IReadOnlyList<Event> Events,
@@ -51,7 +51,7 @@ public record Group(
     public IReadOnlyList<Repayment> Repayments { get; init; } = [];
 }
 
-public record Repayment(int Id, int FromId, int ToId, decimal Amount, DateOnly Date)
+public record Repayment(Guid Id, Guid FromId, Guid ToId, decimal Amount, DateOnly Date)
 {
     public void Validate(IReadOnlyList<Member> members)
     {
@@ -64,7 +64,7 @@ public record Repayment(int Id, int FromId, int ToId, decimal Amount, DateOnly D
     }
 }
 
-public record Transfer(int FromId, int ToId, decimal Amount);
+public record Transfer(Guid FromId, Guid ToId, decimal Amount);
 
 public class DomainException(IReadOnlyList<string> errors) : Exception(string.Join(Environment.NewLine, errors))
 {

@@ -12,7 +12,7 @@ public class RepaymentTests
     {
         var group = GroupOf(Ev(40, [new(A, 40)], Equal(A, B))) with
         {
-            Repayments = [new(1, B, A, amount, new DateOnly(2026, 12, 23))]
+            Repayments = [new(Key(1), B, A, amount, new DateOnly(2026, 12, 23))]
         };
         var balances = BalanceCalculator.Balances(group);
         Assert.Equal(0m, balances.Values.Sum());

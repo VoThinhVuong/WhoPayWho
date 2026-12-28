@@ -484,3 +484,4 @@ $RECYCLE.BIN/
 # Who Pay Who local data
 data.json
 data.json.tmp
+.neon

@@ -40,6 +40,22 @@ Amounts have at most 2 decimal places. When a split doesn't divide evenly, the l
 
 Run `docker compose up -d --build --wait` from this folder and open [WhoPayWho](http://localhost:8080). This applies pending migrations to the local development database. Use `docker compose down` to stop the stack and keep its data. See the [deployment guide](lessons/deployment.md) for isolated tests, hot reload, CI and the Vercel/AWS plan. Keep this development stack local.
 
+### Neon PostgreSQL
+
+The root Neon configuration links this checkout to the project's default branch.
+Keep the CLI-generated `.env` and `.neon` local. Check the selected branch before starting.
+The following command **applies pending EF migrations to the selected Neon database**
+and starts the application using that database.
+
+```powershell
+docker compose -f compose.yaml -f compose.neon.yaml up -d --build --wait web
+```
+
+The API uses `DATABASE_URL` for pooled requests. The migration service uses
+`DATABASE_URL_UNPOOLED` for a direct connection. Both require verified TLS and
+channel binding. Local Compose without the override still uses the local database.
+No data is copied between databases.
+
 ## Preview the Playful Social screens
 
 From `frontend/`, run `pnpm install --frozen-lockfile` and `pnpm run review`, then open `frontend/dist/review.html` in a browser. This standalone file contains the sample screens and embedded fonts. No API or account is required. Use the screen selector to explore Playful Social with sample data.

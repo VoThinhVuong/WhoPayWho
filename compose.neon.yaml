@@ -1,0 +1,9 @@
+# Opt in explicitly. The migration service uses a direct connection.
+services:
+  migrate:
+    environment:
+      DATABASE_URL_UNPOOLED: ${DATABASE_URL_UNPOOLED:?Run neon init first}
+    depends_on: !reset {}
+  api:
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Run neon init first}

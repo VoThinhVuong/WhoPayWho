@@ -47,7 +47,7 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Ad
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(
     new System.Text.Json.Serialization.JsonStringEnumConverter<WhoPayWho.Core.EvidenceKind>(allowIntegerValues: false)));
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+    options.UseNpgsql(PostgresConnection.Resolve(builder.Configuration, args is ["--migrate"])));
 var app = builder.Build();
 
 // Explicit one-shot process. Regular web replicas never migrate on startup.

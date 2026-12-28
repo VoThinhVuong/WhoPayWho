@@ -4,6 +4,22 @@ namespace WhoPayWho.Core.Tests;
 
 public class ShareCalculatorTests
 {
+    [Theory]
+    [InlineData(1)]
+    [InlineData(-1)]
+    public void Fractional_rates_reconcile_payers_and_exact_shares(int sign)
+    {
+        var rate = new ExchangeRate("USD", "Dollar", "$", 2, 1, 25500.5m);
+        var source = Ev(3 * sign, [new(C, sign), new(A, sign), new(B, sign)],
+            [new(B, sign), new(C, sign), new(A, sign)], SplitMethod.Exact);
+        var bill = CurrencyConversion.ToVnd(source, rate);
+        Assert.Empty(EventValidator.Validate(Members, bill, Currency.VND));
+        Assert.Equal(76502 * sign, bill.Total);
+        Assert.Equal(25500 * sign, bill.Payments[0].Amount);
+        Assert.Equal(bill.Total, bill.Participants.Sum(p => p.Value));
+        Assert.Equal(source.Total, bill.Conversion!.Total);
+    }
+
     private static void AssertShares(Event e, params (Guid Id, decimal Share)[] expected)
     {
         var shares = ShareCalculator.Shares(e);
@@ -20,6 +36,20 @@ public class ShareCalculatorTests
         AssertShares(
             Ev(10, [new(A, 10)], [new(A, 33.33m), new(B, 33.33m), new(C, 33.34m)], SplitMethod.Percentage),
             (A, 3.33m), (B, 3.33m), (C, 3.34m));
+
+    [Fact]
+    public void Original_total_checks_proportions_and_keeps_final_shares()
+    {
+        var bill = Ev(80, [new(A, 80)], [new(A, 40), new(B, 60)], SplitMethod.Proportional)
+            with { OriginalTotal = 100 };
+        Assert.Empty(EventValidator.Validate(Members, bill));
+        AssertShares(bill, (A, 32), (B, 48));
+        Assert.Contains(EventValidator.ValidateInputs(Members, bill with { OriginalTotal = 99 }, Currency.USD),
+            issue => issue.Code == "subtotal_sum");
+        var exact = bill with { Split = SplitMethod.Exact, Participants = [new(A, 30), new(B, 50)] };
+        Assert.Empty(EventValidator.Validate(Members, exact));
+        AssertShares(exact, (A, 30), (B, 50));
+    }
 
     [Fact]
     public void Charges_split_by_subtotal() =>

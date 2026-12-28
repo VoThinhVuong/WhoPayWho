@@ -1,3 +1,4 @@
+import { CurrencySettings } from './CurrencySettings'
 import { Dialog } from '@/shared/dialog'
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
@@ -17,20 +18,9 @@ import { Button, PageHeader, Skeleton } from '@/shared/ui'
 
 const editSchema = z.object({
   name: z.string().trim().min(1),
-  currency: z.enum(['USD', 'VND']),
 })
 
-function Details({
-  id,
-  name,
-  currency,
-  locked,
-}: {
-  id: string
-  name: string
-  currency: string
-  locked: boolean
-}) {
+function Details({ id, name, currency }: { id: string; name: string; currency: string }) {
   const { t } = useTranslation('settings')
   const {
     register,
@@ -39,7 +29,7 @@ function Details({
     formState: { errors, isDirty },
   } = useForm<z.infer<typeof editSchema>>({
     resolver: zodResolver(editSchema),
-    values: { name, currency: currency === 'USD' ? 'USD' : 'VND' },
+    values: { name },
     resetOptions: { keepDirtyValues: true },
   })
   const allowed = useServerActionsAllowed()
@@ -48,15 +38,11 @@ function Details({
     mutationFn: (form: z.infer<typeof editSchema>) =>
       groupApi(id).update({
         name: form.name,
-        ...(!locked && { currency: form.currency }),
       }),
     onSuccess: async (group) => {
-      reset({ name: group.name, currency: group.currency === 'USD' ? 'USD' : 'VND' })
+      reset({ name: group.name })
       await refreshGroups()
       toast.success(t('saved'))
-    },
-    onError: (error) => {
-      if (error instanceof ApiError && error.code === 'currency_locked') void refreshGroups()
     },
   })
 
@@ -84,17 +70,17 @@ function Details({
         {t('currency')}
         <select
           className="min-h-11 rounded-xl border-2 bg-white px-3 disabled:bg-slate-100"
-          {...register('currency')}
-          disabled={locked || save.isPending}
+          value={currency}
+          disabled
           aria-describedby="currency-hint"
         >
           <option>VND</option>
-          <option>USD</option>
+          {currency === 'USD' && <option>USD</option>}
         </select>
       </label>
       <p id="currency-hint" className="flex items-start gap-2 text-sm">
-        {locked && <LockKeyhole size={18} className="shrink-0" aria-hidden />}
-        {t(locked ? 'locked' : 'unlocked')}
+        <LockKeyhole size={18} className="shrink-0" aria-hidden />
+        {t('locked')}
       </p>
       {save.isError && <p role="alert">{errorMessage(save.error)}</p>}
       <Button
@@ -240,15 +226,14 @@ export default function GroupSettings() {
         {group.requiresReconciliation || !group.currency ? (
           <p>{t('pending')}</p>
         ) : (
-          <Details
-            id={groupId}
-            key={groupId}
-            name={group.name}
-            currency={group.currency}
-            locked={group.currencyLocked}
-          />
+          group.isCreator && (
+            <Details id={groupId} key={groupId} name={group.name} currency={group.currency} />
+          )
         )}
-        <DeleteGroup id={groupId} />
+        {group.currency === 'VND' && !group.requiresReconciliation && (
+          <CurrencySettings id={groupId} rates={group.exchangeRates ?? []} />
+        )}
+        {group.isCreator && <DeleteGroup id={groupId} />}
       </article>
     </div>
   )

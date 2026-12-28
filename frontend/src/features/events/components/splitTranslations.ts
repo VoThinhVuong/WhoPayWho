@@ -22,14 +22,14 @@ const en = {
   basis: 'Combined subtotals',
   weightsHelp:
     'Enter each person’s subtotal before fees and discounts. The final total is split in the same proportions.',
-  subtotal: 'Original subtotal',
+  switchSplit: 'Entering amounts before adjustments? Switch to Proportional',
   itemHelp:
     'Enter menu prices before fees and discounts. Each person’s share adjusts proportionally to the final total.',
   items: 'Personal items',
   owner: 'Who ordered this?',
   invert: 'Invert selection',
   label: 'Label (optional)',
-  price: 'Price per person',
+  price: 'Item price',
   add: 'Add item',
   item: 'Item {{index}}',
   remove: 'Remove item {{index}}',
@@ -62,14 +62,14 @@ const vi: Record<keyof typeof en, string> = {
   basis: 'Tổng tạm tính',
   weightsHelp:
     'Nhập số tiền của mỗi người trước khi tính phí và giảm giá. Tổng cuối cùng sẽ được chia theo tỷ lệ này.',
-  subtotal: 'Tổng tiền ban đầu',
+  switchSplit: 'Nhập số tiền trước khi điều chỉnh? Chuyển sang chia theo tỷ lệ',
   itemHelp:
     'Nhập giá từng món trước khi tính phí và giảm giá. Phần của mỗi người sẽ được điều chỉnh theo tỷ lệ của tổng cuối cùng.',
   items: 'Món riêng',
   owner: 'Ai gọi món này?',
   invert: 'Đảo lựa chọn',
   label: 'Tên món (tùy chọn)',
-  price: 'Giá mỗi người',
+  price: 'Giá món',
   add: 'Thêm món',
   item: 'Món {{index}}',
   remove: 'Xóa món {{index}}',

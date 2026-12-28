@@ -1,6 +1,8 @@
+import { rateLabel } from '@/shared/currency'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AmountCard, Avatar, Money } from '@/shared/ui'
+import { Adjustment } from './Adjustment'
 import { EventPreview } from './EventPreview'
 import { splitName } from './SplitEditor'
 import type { Member, Schema } from '../eventSchema'
@@ -34,6 +36,7 @@ export function EventDetailContent({
   const name = (id: string | number) => names.get(String(id)) ?? t('shell:unknown', { id })
   const refund = Number(event.total) < 0
   const bill = event.itemization
+  const original = event.originalTotal ?? bill?.subtotal
   const date = new Intl.DateTimeFormat(i18n.language === 'vi' ? 'vi-VN' : 'en-US', {
     dateStyle: 'medium',
     timeZone: 'UTC',
@@ -51,6 +54,27 @@ export function EventDetailContent({
           </p>
           <strong>{status}</strong>
         </AmountCard>
+        {event.conversion && (
+          <section className="event-card">
+            <h2>
+              <Money amount={event.conversion.total} currency={event.conversion.rate} />
+            </h2>
+            <p>{rateLabel(event.conversion.rate)}</p>
+            {event.conversion.originalTotal != null && (
+              <>
+                <div className="ev-line">
+                  {t('subtotal')}
+                  <Money amount={event.conversion.originalTotal} currency={event.conversion.rate} />
+                </div>
+                <Adjustment
+                  total={String(event.conversion.total)}
+                  original={String(event.conversion.originalTotal)}
+                  currency={event.conversion.rate}
+                />
+              </>
+            )}
+          </section>
+        )}
         {controls}
         {calculation}
         <section className="event-card">
@@ -65,12 +89,21 @@ export function EventDetailContent({
         </section>
         <section className="event-card">
           <h2>{splitName(event.split)}</h2>
-          {bill && (
+          {original != null && (
             <>
               <div className="ev-line">
                 {t('subtotal')}
-                <Money currency={currency} amount={bill.subtotal} />
+                <Money currency={currency} amount={original} />
               </div>
+              <Adjustment
+                original={String(original)}
+                total={String(event.total)}
+                currency={currency}
+              />
+            </>
+          )}
+          {bill && (
+            <>
               {!!bill.items.length && <h3>{t('items')}</h3>}
               {bill.items.map((item, i) => (
                 <div className="ev-line" key={i}>

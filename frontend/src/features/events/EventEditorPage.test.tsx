@@ -88,8 +88,7 @@ it('cancels obsolete previews, preserves selections on refresh and never retries
   expect(save).toBeDisabled()
   await waitFor(() => expect(save).toBeEnabled(), { timeout: 3000 })
   await add()
-  await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(3))
-  expect(screen.getAllByRole('checkbox')[2]).not.toBeChecked()
+  expect(await screen.findByRole('checkbox', { name: 'C' })).not.toBeChecked()
   fireEvent.click(save)
   await screen.findByText(/Check the group/)
   expect(writes).toEqual([

@@ -93,7 +93,7 @@ test('optimal settlement explains mixed exchanges in live and saved views', asyn
     await page.keyboard.press('Enter')
     await expect(page.getByText('Suggested payments', { exact: true })).toBeVisible()
     await expect(page.getByText(/You owe Dana/)).toBeVisible()
-    await expect(page.getByText('Already owed to the same recipient')).toBeVisible()
+    await expect(page.getByText('Already owed to the same recipient')).toHaveCount(0)
 
     const breakdown = home + '/breakdown/current/Simplified/' + id('Bob')
     await bob.goto(breakdown)
@@ -194,7 +194,7 @@ test('event lifecycle across creator and member sessions', async ({ page, browse
     await bob.getByLabel('Original subtotal', { exact: true }).fill('90')
     await bob.getByRole('button', { name: 'Add item' }).click()
     await bob.getByLabel('Label (optional)').fill('Tea')
-    await bob.getByLabel('Price per person').fill('30')
+    await bob.getByLabel('Item price').fill('30')
     await bob.getByRole('group', { name: 'Item 1' }).getByLabel('Alice').check()
     await bob.getByText('Advanced options').click()
     await bob
@@ -216,8 +216,8 @@ test('event lifecycle across creator and member sessions', async ({ page, browse
     await expect(link(bob, /^Edit$/)).toHaveCount(0)
     await expect(bob.getByRole('button', { name: 'Delete' })).toHaveCount(0)
     await link(bob, /Duplicate/).click()
-    await expect(bob.getByLabel('Price per person')).toHaveCount(2)
-    await expect(bob.getByLabel('Price per person').first()).toHaveValue(/30/)
+    await expect(bob.getByLabel('Item price')).toHaveCount(2)
+    await expect(bob.getByLabel('Item price').first()).toHaveValue(/30/)
     await bob.getByLabel('Event name').fill('Rebate')
     await bob.getByText('Refund', { exact: true }).click()
     await save.click()
@@ -267,7 +267,7 @@ test('creator upgrades and a second browser claims a guest exactly once', async 
     await bob.getByText('Join as Bob').click()
     await expect(bob).toHaveURL(baseURL + '/g/' + groupId)
     await expect(bob.getByRole('heading', { name })).toBeVisible()
-    await expect(bob.getByRole('link', { name: 'Group settings' })).toHaveCount(0)
+    await expect(bob.getByRole('link', { name: 'Group settings' })).toBeVisible()
     await bob.getByRole('link', { name: '3 members' }).click()
     await expect(bob.getByRole('button', { name: 'Invite' })).toHaveCount(0)
     await bob.getByRole('button', { name: 'Rename' }).click()
@@ -591,15 +591,32 @@ test('guest creator refreshes events, reopens a checked event, switches language
   }
   const usd = await page.request.post('/groups', {
     headers,
-    data: { name: 'USD ' + id, currency: 'USD', memberNames: ['Bob'] },
+    data: { name: 'USD ' + id, currency: 'VND', memberNames: ['Bob'] },
   })
   expect(usd.ok()).toBeTruthy()
   const second = await usd.json()
   const secondPath = '/groups/' + second.id
   const pair = await (await page.request.get(secondPath + '/members')).json()
+  const rate = {
+    code: 'USD',
+    name: 'US Dollar',
+    symbol: '$',
+    decimalPlaces: 2,
+    quantity: 1,
+    vndRate: 26000,
+  }
+  expect(
+    (
+      await page.request.put(secondPath + '/currencies/USD', {
+        headers,
+        data: { replacement: rate },
+      })
+    ).ok(),
+  ).toBeTruthy()
   const refund = await page.request.post(secondPath + '/events', {
     headers,
     data: {
+      rate,
       title: 'Ticket refund',
       date: '2026-12-23',
       total: -60.5,
@@ -624,8 +641,7 @@ test('guest creator refreshes events, reopens a checked event, switches language
   await expect(lunch).not.toBeChecked()
   await expect(page.getByText(/800\.000/)).toBeVisible()
   await page.getByRole('link', { name: 'Back' }).click()
-  await expect(page.getByText('$0.00').first()).toBeVisible()
-  await expect(page.getByText('$30.25')).toHaveCount(2)
+  await expect(page.getByText(/786\.500/)).toHaveCount(2)
   await expect(page.getByText(/800\.000/).first()).toBeVisible()
   await page.screenshot({ path: 'dist/dashboard-mobile.png', fullPage: true })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
@@ -650,4 +666,38 @@ test('guest creator refreshes events, reopens a checked event, switches language
   await expect(page.getByRole('heading', { name: 'My groups' })).toBeVisible()
   expect((await page.request.get(path)).status()).toBe(404)
   await expect(page.getByText('USD ' + id, { exact: true })).toBeVisible()
+})
+
+test('foreign expense retains the saved rate after removal', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  const id = await create(page, 'Rate test ' + Date.now())
+  const home = '/g/' + id
+  await page.getByRole('link', { name: 'Group settings' }).click()
+  await page.getByRole('button', { name: /Add currency/ }).click()
+  await page.getByLabel('Search currencies').fill('THB')
+  await page.getByLabel('Standard currencies').selectOption('THB')
+  await page.getByLabel('Value in VND').fill('750.5')
+  await page.getByRole('button', { name: 'Save rate' }).click()
+  await expect(page.getByRole('button', { name: 'Edit THB' })).toBeVisible()
+  await page.goto(home + '/events/new')
+  await page.getByLabel('Expense currency').selectOption('THB')
+  await page.getByLabel('Event name').fill('Noodles')
+  await page.getByLabel('Total · THB').fill('100')
+  await expect(page.getByText(/≈ 75\.050/)).toBeVisible()
+  await page.getByLabel('Add discount or extra charges').check()
+  await page.getByLabel('Original subtotal', { exact: true }).fill('125')
+  await page.getByRole('button', { name: 'Save event' }).click()
+  await expect(page.getByText('100.00 THB')).toBeVisible()
+  await page.getByRole('link', { name: 'Group settings' }).click()
+  await page.getByRole('button', { name: 'Remove THB' }).click()
+  await page.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(page.getByRole('button', { name: /Add currency/ })).toBeVisible()
+  await page.goto(home)
+  await page.getByText('Noodles').click()
+  await expect(page.getByText(/1 THB = 750,5/)).toBeVisible()
+  await page.getByRole('link', { name: /Edit/ }).click()
+  await expect(page.getByLabel('Expense currency')).toBeDisabled()
+  await expect(page.getByLabel('Final total · THB')).toHaveValue('100.00 THB')
+  await expect(page.getByRole('button', { name: 'Save event' })).toBeEnabled()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 })

@@ -46,11 +46,11 @@ test('retains an itemized draft through recovery and reloads only the public she
   await page.goto(home + '/events/new')
 
   const title = page.getByLabel('Event name')
-  const total = page.getByLabel(/Total/)
+  const total = page.getByLabel(/^(Total|Final total) ·/)
   const split = page.getByLabel('Split method')
   const subtotal = page.getByLabel('Original subtotal', { exact: true })
   const item = page.getByLabel('Label (optional)')
-  const price = page.getByLabel('Price per person')
+  const price = page.getByLabel('Item price')
   const participant = page.getByRole('group', { name: 'Item 1' }).getByLabel(bob)
   const save = page.getByRole('button', { name: 'Save event' })
   await title.fill(dinner)

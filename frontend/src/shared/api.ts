@@ -151,6 +151,8 @@ export function groupApi(id: number | string, signal?: AbortSignal) {
   const root = '/groups/' + encodeURIComponent(id)
   const events = root + '/events'
   return {
+    changeRate: (code: string, body: Schema['RateChange']) =>
+      call(root + '/currencies/' + encodeURIComponent(code), 'PUT', body),
     detail: () => call<Schema['GroupResponse']>(root, 'GET', undefined, signal),
     update: (body: Schema['UpdateGroupRequest']) =>
       call<Schema['GroupResponse']>(root, 'PATCH', body),

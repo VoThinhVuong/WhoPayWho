@@ -413,8 +413,16 @@ Under `/groups/{groupId}`, GET `/balances`, `/settlements` (suggestions only)
 or `/members/{id}/explanation`. For suggestions and explanations, append
 `?mode=Direct` or `?mode=Simplified` to override the group mode for that read.
 
-The web API uses whole VND by default. Supply `"currency":"USD"` at group creation for cents.
-The creator may PATCH the name or currency. The first saved event permanently locks currency.
+New groups use VND. The creator may PATCH the group name. Any member can manage shared
+rates in Group settings. GET the group to read `exchangeRates`. PUT `/currencies/{code}`
+under the group with `expected` and `replacement`, using null for the old value on creation
+or the new value on removal. A stale rate returns HTTP 409.
+
+For a foreign expense, include the selected `rate` object from the group with all amounts in
+that currency. The rate specifies how many VND (`vndRate`) buy `quantity` foreign units.
+The server rounds the total to whole VND and distributes residual dong by largest remainder.
+Responses retain the source amounts in `conversion`. When editing, send the stored rate
+and include `editingId` in previews. Changes to group rates only affect new expenses.
 Group responses include the caller's `myMembershipId`. GET `/api/dashboard` separates credits and debts by currency.
 
 POST the event body to `/events/preview` to check shares. PUT replaces an unchecked event.

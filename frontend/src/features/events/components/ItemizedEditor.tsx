@@ -10,14 +10,6 @@ export function ItemizedEditor({ values, members, form, currency, me }: EditorPr
   const { fields, append, remove } = useFieldArray({ name: 'items', control: form.control })
   return (
     <>
-      <label>
-        {t('subtotal')}
-        <MoneyInput
-          value={values.subtotal}
-          onChange={(v) => form.setValue('subtotal', v)}
-          currency={currency}
-        />
-      </label>
       <p>{t('itemHelp')}</p>
       <h3>{t('items')}</h3>
       {fields.map((field, index) => {
@@ -34,14 +26,15 @@ export function ItemizedEditor({ values, members, form, currency, me }: EditorPr
               {t('label')}
               <input {...form.register(`items.${index}.label`)} />
             </label>
-            <label>
-              {t('price')}
+            <div>
+              <label htmlFor={field.id}>{t('price')}</label>
               <MoneyInput
+                id={field.id}
                 value={amount}
                 onChange={(v) => form.setValue(`items.${index}.amount`, v)}
                 currency={currency}
               />
-            </label>
+            </div>
             <Button
               variant="ghost"
               aria-label={t('remove', { index: index + 1 })}

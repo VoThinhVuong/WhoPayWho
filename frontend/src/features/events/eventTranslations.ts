@@ -1,5 +1,12 @@
 import i18n from '@/shared/i18n'
 const labels = {
+  expenseCurrency: ['Expense currency', 'Tiền tệ của sự kiện'],
+  rateChanged: [
+    'This rate changed or was removed. Review the currency and amounts before saving.',
+    'Tỷ giá đã thay đổi hoặc bị xóa. Kiểm tra lại tiền tệ và số tiền trước khi lưu.',
+  ],
+  acceptRate: ['Use updated rate', 'Dùng tỷ giá mới'],
+  refreshRates: ['Refresh rates', 'Tải lại tỷ giá'],
   item_people: ['Select at least one person for this item.', 'Chọn ít nhất một người cho món này.'],
   new: ['Add event', 'Thêm sự kiện'],
   edit: ['Edit event', 'Sửa sự kiện'],
@@ -71,6 +78,10 @@ const labels = {
   itemized_refund: [
     'Choose another split for a refund.',
     'Chọn cách chia khác cho khoản hoàn tiền.',
+  ],
+  subtotal_sum: [
+    'Individual subtotals must add up to the original total.',
+    'Tổng các phần tạm tính phải bằng tổng tiền ban đầu.',
   ],
   subtotal: ['Enter a positive original subtotal.', 'Nhập tổng tiền ban đầu lớn hơn 0.'],
   positive_amount: ['Enter a positive item amount.', 'Nhập giá tiền món lớn hơn 0.'],

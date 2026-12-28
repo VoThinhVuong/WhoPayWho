@@ -24,6 +24,15 @@ export function SplitMethodPicker({ form, values }: EditorProps) {
           ))}
         </select>
       </label>
+      {values.adjusted && !values.refund && values.split === 'Exact' && (
+        <button
+          type="button"
+          className="gp-btn gp-secondary"
+          onClick={() => form.setValue('split', 'Proportional')}
+        >
+          {t('switchSplit')}
+        </button>
+      )}
       {values.refund && <p>{t('refund')}</p>}
       {values.split === 'Proportional' && <p>{t('weightsHelp')}</p>}
     </>

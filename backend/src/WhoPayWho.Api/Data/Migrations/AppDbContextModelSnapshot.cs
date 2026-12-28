@@ -163,6 +163,10 @@ namespace WhoPayWho.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("CurrencyConversion")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("currency_conversion");
+
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date")
                         .HasColumnName("date");
@@ -270,6 +274,10 @@ namespace WhoPayWho.Api.Data.Migrations
                     b.Property<DateTimeOffset?>("CurrencyLockedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("currency_locked_at");
+
+                    b.Property<string>("ExchangeRates")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("exchange_rates");
 
                     b.Property<string>("LatestSettlement")
                         .HasColumnType("jsonb")

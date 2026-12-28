@@ -19,7 +19,6 @@ const en = {
   paidToOwn: '{{from}} pays you {{amount}}.',
   source: 'For <event>{{title}}</event>',
   repayment: 'Repayment adjustment',
-  retained: 'Already owed to the same recipient',
   chain: 'This payment settles the amounts in this chain.',
   chainCovers: 'The {{amount}} payment to {{to}} covers the debt {{from}} owes {{to}}.',
   chainCoversOwn: 'The {{amount}} payment to {{to}} covers the debt you owe {{to}}.',
@@ -45,7 +44,6 @@ const vi: typeof en = {
   paidToOwn: '{{from}} trả bạn {{amount}}.',
   source: 'Cho sự kiện <event>{{title}}</event>',
   repayment: 'Điều chỉnh do đã trả nợ',
-  retained: 'Khoản nợ đã thuộc về cùng người nhận',
   chain: 'Khoản thanh toán này bù đủ các khoản nợ trong chuỗi.',
   chainCovers: 'Khoản {{amount}} trả cho {{to}} bù cho số tiền mà {{from}} nợ {{to}}.',
   chainCoversOwn: 'Khoản {{amount}} trả cho {{to}} bù cho số tiền mà bạn nợ {{to}}.',
@@ -221,15 +219,9 @@ export function PaymentEvidence({
               (leg) => String(leg.fromId) === String(originalRecipient?.toId),
             )
             const lastDebt = original.at(-1)
-            const label =
-              kind === 'Direct'
-                ? 'retained'
-                : kind === 'Chain'
-                  ? 'chain'
-                  : kind === 'Reassignment'
-                    ? 'exchange'
-                    : 'cancellation'
-            let explanation = t(label)
+            let explanation = t(
+              kind === 'Chain' ? 'chain' : kind === 'Reassignment' ? 'exchange' : 'cancellation',
+            )
             if (kind === 'Chain' && lastDebt) {
               explanation = t(own(lastDebt.fromId) ? 'chainCoversOwn' : 'chainCovers', {
                 amount: value,
@@ -254,7 +246,6 @@ export function PaymentEvidence({
             return (
               <li key={id}>
                 {portions.length > 1 && <strong>{value}</strong>}
-                {kind === 'Direct' && portions.length > 1 && <p>{t(label)}</p>}
                 <div className="payment-obligations">
                   {kind === 'Reassignment' && <strong>{t('originals')}</strong>}
                   {original.map(({ fromId, toId, obligationId }, index) => {

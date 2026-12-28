@@ -1,3 +1,4 @@
+import type { MoneyUnit } from '@/shared/currency'
 import { minorText, parseMinor } from '@/shared/MoneyInput'
 import type { EventForm, Schema } from './eventSchema'
 
@@ -14,6 +15,7 @@ export function initialForm(
   source?: Schema['EventResponse'],
   duplicate = false,
 ): EventForm {
+  if (source?.conversion) source = { ...source, ...source.conversion }
   const magnitude = (value: number | string) => String(value).replace(/^-/, '')
   const participants = source?.participants ?? []
   return {
@@ -30,7 +32,8 @@ export function initialForm(
     split: source?.split ?? 'Equal',
     amounts: Object.fromEntries(participants.map((p) => [p.memberId, magnitude(p.value ?? 0)])),
     coverage: Object.fromEntries(participants.map((p) => [p.memberId, p.coveredBy ?? ''])),
-    subtotal: String(source?.itemization?.subtotal ?? ''),
+    adjusted: source?.originalTotal != null || !!source?.itemization,
+    subtotal: String(source?.originalTotal ?? source?.itemization?.subtotal ?? ''),
     items:
       source?.itemization?.items.map((i) => ({
         memberIds: [String(i.memberId)],
@@ -41,7 +44,7 @@ export function initialForm(
 }
 
 // Only called with validated fields. The API accepts decimal strings.
-export function eventRequest(f: EventForm, currency: string): Schema['CreateEventRequest'] {
+export function eventRequest(f: EventForm, currency: MoneyUnit): Schema['CreateEventRequest'] {
   const decimal = (text: string, signed = false, unit = currency) => {
     const n = parseMinor(text, unit)
     if (n === null) throw new Error('Invalid decimal')
@@ -49,10 +52,14 @@ export function eventRequest(f: EventForm, currency: string): Schema['CreateEven
   }
   const total = decimal(f.total, true)
   return {
+    ...(typeof currency === 'string' ? {} : { rate: currency }),
     title: f.title.trim(),
     date: f.date,
     total,
     split: f.split,
+    ...(!f.refund && (f.adjusted || f.split === 'Itemized')
+      ? { originalTotal: decimal(f.subtotal) }
+      : {}),
     payments: (f.multiple ? f.payments : f.payments.slice(0, 1)).map((p) => ({
       memberId: p.memberId,
       amount: f.multiple ? decimal(p.amount, true) : total,

@@ -4,7 +4,7 @@ namespace WhoPayWho.Api.Features.Groups;
 public sealed record CreateNameRequest(string? Name);
 
 /// <summary>An outing and its settlement mode.</summary>
-public sealed record GroupResponse(Guid Id, string Name, string Mode, bool IsCreator, Guid MyMembershipId, string? Currency, bool RequiresReconciliation, bool CurrencyLocked);
+public sealed record GroupResponse(Guid Id, string Name, string Mode, bool IsCreator, Guid MyMembershipId, string? Currency, bool RequiresReconciliation, bool CurrencyLocked, Core.ExchangeRate[]? ExchangeRates = null);
 
 /// <summary>A member identified by membership ID, not user ID.</summary>
 public sealed record MemberResponse(Guid Id, string Name, bool IsPlaceholder, bool IsCreator, bool CanRename, bool CanRemove);

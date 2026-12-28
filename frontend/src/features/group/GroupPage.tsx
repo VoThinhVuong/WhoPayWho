@@ -70,11 +70,9 @@ export default function GroupPage() {
   return (
     <>
       <PageHeader title={group.name} back="/">
-        {group.isCreator && (
-          <Link to={'/g/' + groupId + '/settings'} aria-label={t('settings')}>
-            <Settings />
-          </Link>
-        )}
+        <Link to={'/g/' + groupId + '/settings'} aria-label={t('settings')}>
+          <Settings />
+        </Link>
       </PageHeader>
       <div className="event-layout">
         <section>
@@ -124,7 +122,9 @@ export default function GroupPage() {
           <h2>{t('events')}</h2>
           {!rows.length && <EmptyState>{t('none')}</EmptyState>}
           {[...rows]
-            .sort((a, b) => b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id)))
+            .sort(
+              (a, b) => b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id)),
+            )
             .map((row) => {
               const payers = row.payments
                 .map((p) => names.get(String(p.memberId)) ?? t('unknown', { id: p.memberId }))
@@ -156,7 +156,14 @@ export default function GroupPage() {
                         {status}
                       </small>
                     </div>
-                    <Money amount={row.total} currency={group.currency!} />
+                    <div className="text-right">
+                      <Money amount={row.total} currency={group.currency!} />
+                      {row.conversion && (
+                        <small>
+                          <Money amount={row.conversion.total} currency={row.conversion.rate} />
+                        </small>
+                      )}
+                    </div>
                   </Link>
                 </article>
               )

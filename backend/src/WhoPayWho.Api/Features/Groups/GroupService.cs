@@ -13,7 +13,7 @@ public sealed class GroupService(AppDbContext db) : IGroupService
         .Where(g => g.Memberships.Any(m => m.UserId == userId)).OrderBy(g => g.Id)
         .Select(g => new GroupResponse(g.Id, g.Name, g.Mode.ToString(), g.CreatorUserId == userId,
             g.Memberships.Single(m => m.UserId == userId).Id,
-            g.RequiresReconciliation ? null : g.Currency.ToString(), g.RequiresReconciliation, g.CurrencyLockedAt != null));
+            g.RequiresReconciliation ? null : g.Currency.ToString(), g.RequiresReconciliation, g.CurrencyLockedAt != null, CurrencyEndpoints.Read(g.ExchangeRates)));
 
     public Task<List<GroupResponse>> Groups(Guid userId, CancellationToken ct) => GroupRows(userId).ToListAsync(ct);
 
@@ -23,8 +23,7 @@ public sealed class GroupService(AppDbContext db) : IGroupService
     internal static Currency ParseCurrency(string currency) => currency switch
     {
         "VND" => Currency.VND,
-        "USD" => Currency.USD,
-        _ => throw new DomainException("Currency must be VND or USD.")
+        _ => throw new DomainException("Currency must be VND.")
     };
 
     public async Task<GroupResponse> CreateGroup(CreateGroupRequest request, Guid userId, string name, CancellationToken ct)

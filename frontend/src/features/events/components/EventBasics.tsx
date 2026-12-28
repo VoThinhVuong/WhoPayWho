@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { Adjustment } from './Adjustment'
 import { MoneyInput } from '@/shared/MoneyInput'
 import type { EditorProps } from '../eventSchema'
 import '../editorTranslations'
@@ -6,6 +7,7 @@ import '../editor.css'
 
 export function EventBasics({ form, values, currency }: EditorProps) {
   const { t } = useTranslation('editor')
+  const adjusted = !values.refund && (values.adjusted || values.split === 'Itemized')
   return (
     <section className="event-card ev-basics">
       <fieldset className="ev-kind">
@@ -29,15 +31,38 @@ export function EventBasics({ form, values, currency }: EditorProps) {
         {t('title')}
         <input autoComplete="off" {...form.register('title')} required />
       </label>
-      <label>
-        {t('total')} · {currency}
+      <div className="ev-money">
+        <label htmlFor="event-total">
+          {t(adjusted ? 'final' : 'total')} ·{' '}
+          {typeof currency === 'string' ? currency : currency.code}
+        </label>
         <MoneyInput
+          id="event-total"
           currency={currency}
           value={values.total}
           required
           onChange={(value) => form.setValue('total', value)}
         />
-      </label>
+      </div>
+      {!values.refund && values.split !== 'Itemized' && (
+        <label className="ev-adjust">
+          <input type="checkbox" {...form.register('adjusted')} />
+          {t('adjusted')}
+        </label>
+      )}
+      {adjusted && (
+        <div className="ev-money">
+          <label htmlFor="event-original">{t('subtotal')}</label>
+          <MoneyInput
+            id="event-original"
+            currency={currency}
+            required
+            value={values.subtotal}
+            onChange={(value) => form.setValue('subtotal', value)}
+          />
+          <Adjustment original={values.subtotal} total={values.total} currency={currency} />
+        </div>
+      )}
       <label>
         {t('date')}
         <input type="date" {...form.register('date')} required max="9999-12-31" />

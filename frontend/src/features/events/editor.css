@@ -42,7 +42,23 @@
 .ev-payer select {
   flex: 1 1 calc(100% - 52px);
 }
-.ev-payer input {
+.ev-money {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.ev-basics label.ev-adjust {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  min-height: 36px;
+}
+.ev-adjust input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+.ev-payer .money-input {
   flex: 1 1 122px;
 }
 .ev-payers .gp-ghost {

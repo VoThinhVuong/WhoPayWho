@@ -37,7 +37,7 @@ public record Event(
     SplitMethod Split,
     IReadOnlyList<Payment> Payments,
     IReadOnlyList<Participant> Participants,
-    Itemization? Itemization = null);
+    Itemization? Itemization = null, decimal? OriginalTotal = null, CurrencyConversion? Conversion = null);
 
 public record Group(
     Guid Id,

@@ -5,6 +5,7 @@ namespace WhoPayWho.Api.Data.Entities;
 public class GroupRow
 {
     public Guid Id { get; set; }
+    public string? ExchangeRates { get; set; }
     public Guid? CreatorUserId { get; set; }
     public required string Name { get; set; }
     public SettlementMode Mode { get; set; }

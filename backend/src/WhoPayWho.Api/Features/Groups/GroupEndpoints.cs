@@ -30,6 +30,7 @@ public static class GroupEndpoints
         app.MapDashboard();
         member.MapMembers();
         member.MapMemberClaims();
+        member.MapCurrencies();
         member.MapEvents();
         member.MapSettlements();
 

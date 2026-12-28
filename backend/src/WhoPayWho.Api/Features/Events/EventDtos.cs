@@ -7,16 +7,17 @@ namespace WhoPayWho.Api.Features.Events;
 /// <summary>A bill or refund. All member IDs are membership IDs in the route's group.</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CreateEventRequest(string Title, DateOnly Date, decimal Total,
-    SplitMethod Split, Payment[] Payments, Participant[] Participants, Itemization? Itemization = null);
+    SplitMethod Split, Payment[] Payments, Participant[] Participants, Itemization? Itemization = null, decimal? OriginalTotal = null,
+    ExchangeRate? Rate = null, Guid? EditingId = null);
 
 /// <summary>Saved event inputs, without calculated shares.</summary>
 public sealed record EventResponse(Guid Id, string Title, DateOnly Date, decimal Total,
     SplitMethod Split, IReadOnlyList<Payment> Payments, IReadOnlyList<Participant> Participants,
-    Itemization? Itemization, bool IsAccountedFor);
+    Itemization? Itemization, bool IsAccountedFor, decimal? OriginalTotal = null, CurrencyConversion? Conversion = null);
 
 public sealed record EventDetailResponse(Guid Id, string Title, DateOnly Date, decimal Total,
     SplitMethod Split, IReadOnlyList<Payment> Payments, IReadOnlyList<Participant> Participants,
-    Itemization? Itemization, bool IsAccountedFor, IReadOnlyList<EventPreviewMember> Members, string GroupRevision);
+    Itemization? Itemization, bool IsAccountedFor, IReadOnlyList<EventPreviewMember> Members, string GroupRevision, decimal? OriginalTotal = null, CurrencyConversion? Conversion = null);
 
 public sealed class EventValidationProblem : ProblemDetails
 {

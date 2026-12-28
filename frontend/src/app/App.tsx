@@ -167,9 +167,10 @@ function GroupGate() {
       </>
     )
   if (!group.data) return allowed ? <Skeleton /> : null
-  if (pathname.endsWith('/settings')) {
-    if (!group.data.isCreator) return <Navigate replace to={'/g/' + groupId} />
-  } else if (group.data.requiresReconciliation) {
+  if (
+    group.data.requiresReconciliation &&
+    !(pathname.endsWith('/settings') && group.data.isCreator)
+  ) {
     return (
       <>
         <p role="alert">{t('pending')}</p>

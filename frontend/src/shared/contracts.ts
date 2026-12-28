@@ -1066,6 +1066,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/groups/{groupId}/currencies/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    code: string;
+                    groupId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RateChange"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/groups/{groupId}/deletion-preview": {
         parameters: {
             query?: never;
@@ -2052,9 +2092,14 @@ export interface components {
         CreateEventRequest: {
             /** Format: date */
             date: string;
+            /** Format: uuid */
+            editingId?: null | string;
             itemization?: null | components["schemas"]["Itemization"];
+            /** Format: double */
+            originalTotal?: null | number | string;
             participants: components["schemas"]["Participant"][];
             payments: components["schemas"]["Payment"][];
+            rate?: null | components["schemas"]["ExchangeRate"];
             split: components["schemas"]["SplitMethod"];
             title: string;
             /** Format: double */
@@ -2077,6 +2122,16 @@ export interface components {
         };
         CsrfResponse: {
             token: string;
+        };
+        CurrencyConversion: {
+            itemization: null | components["schemas"]["Itemization"];
+            /** Format: double */
+            originalTotal: null | number | string;
+            participants: components["schemas"]["Participant"][];
+            payments: components["schemas"]["Payment"][];
+            rate: components["schemas"]["ExchangeRate"];
+            /** Format: double */
+            total: number | string;
         };
         CurrencyTotals: {
             currency: string;
@@ -2128,11 +2183,14 @@ export interface components {
             email: string;
         };
         Event: {
+            conversion?: null | components["schemas"]["CurrencyConversion"];
             /** Format: date */
             date: string;
             /** Format: uuid */
             id: string;
             itemization?: null | components["schemas"]["Itemization"];
+            /** Format: double */
+            originalTotal?: null | number | string;
             participants: components["schemas"]["Participant"][];
             payments: components["schemas"]["Payment"][];
             split: components["schemas"]["SplitMethod"];
@@ -2144,6 +2202,7 @@ export interface components {
             isAccountedFor: boolean;
         };
         EventDetailResponse: {
+            conversion?: null | components["schemas"]["CurrencyConversion"];
             /** Format: date */
             date: string;
             groupRevision: string;
@@ -2152,6 +2211,8 @@ export interface components {
             isAccountedFor: boolean;
             itemization: null | components["schemas"]["Itemization"];
             members: components["schemas"]["EventPreviewMember"][];
+            /** Format: double */
+            originalTotal?: null | number | string;
             participants: components["schemas"]["Participant"][];
             payments: components["schemas"]["Payment"][];
             split: components["schemas"]["SplitMethod"];
@@ -2173,12 +2234,15 @@ export interface components {
             members: components["schemas"]["EventPreviewMember"][];
         };
         EventResponse: {
+            conversion?: null | components["schemas"]["CurrencyConversion"];
             /** Format: date */
             date: string;
             /** Format: uuid */
             id: string;
             isAccountedFor: boolean;
             itemization: null | components["schemas"]["Itemization"];
+            /** Format: double */
+            originalTotal?: null | number | string;
             participants: components["schemas"]["Participant"][];
             payments: components["schemas"]["Payment"][];
             split: components["schemas"]["SplitMethod"];
@@ -2216,6 +2280,17 @@ export interface components {
             toId: string;
             /** Format: uuid */
             transferId: null | string;
+        };
+        ExchangeRate: {
+            code: string;
+            /** Format: int32 */
+            decimalPlaces: number | string;
+            name: string;
+            /** Format: int32 */
+            quantity: number | string;
+            symbol: string;
+            /** Format: double */
+            vndRate: number | string;
         };
         ExplainedTransferResponse: {
             note: null | string;
@@ -2256,6 +2331,7 @@ export interface components {
         GroupResponse: {
             currency: null | string;
             currencyLocked: boolean;
+            exchangeRates?: null | components["schemas"]["ExchangeRate"][];
             /** Format: uuid */
             id: string;
             isCreator: boolean;
@@ -2351,6 +2427,10 @@ export interface components {
             status?: null | number | string;
             title?: null | string;
             type?: null | string;
+        };
+        RateChange: {
+            expected: null | components["schemas"]["ExchangeRate"];
+            replacement: null | components["schemas"]["ExchangeRate"];
         };
         SettlementEvidence: {
             /** Format: double */

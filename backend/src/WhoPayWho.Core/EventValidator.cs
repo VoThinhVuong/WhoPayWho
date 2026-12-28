@@ -9,10 +9,10 @@ public static class EventValidator
     public static IReadOnlyList<string> Validate(IReadOnlyList<Member> members, Event e, Currency currency = Currency.USD) =>
         [.. ValidateInputs(members, e, currency).Select(issue => issue.Message)];
 
-    public static IReadOnlyList<EventValidationIssue> ValidateInputs(IReadOnlyList<Member> members, Event e, Currency currency)
+    public static IReadOnlyList<EventValidationIssue> ValidateInputs(IReadOnlyList<Member> members, Event e, Currency currency, int? sourcePlaces = null)
     {
         var errors = new List<EventValidationIssue>();
-        var places = currency.DecimalPlaces();
+        var places = sourcePlaces ?? currency.DecimalPlaces();
         void CheckAmount(decimal value, string label, string path, Guid? member = null, int? index = null)
         {
             if (decimal.Round(value, places) != value)
@@ -26,6 +26,16 @@ public static class EventValidator
         if (string.IsNullOrWhiteSpace(e.Title)) errors.Add(new("required", "title", "Title is required."));
         if (e.Total == 0) errors.Add(new("nonzero_total", "total", "Total must not be zero."));
         CheckAmount(e.Total, "Total", "total");
+        if (e.OriginalTotal is decimal original)
+        {
+            CheckAmount(original, "Original total", "originalTotal");
+            if (original <= 0 || sign < 0)
+                errors.Add(new("subtotal", "originalTotal", "Original total must be positive and applies only to expenses."));
+            if (e.Itemization is { } bill && bill.Subtotal != original)
+                errors.Add(new("subtotal", "originalTotal", "Original total must match the itemized subtotal."));
+            if (e.Split == SplitMethod.Proportional && e.Participants.Sum(p => p.Value) != original)
+                errors.Add(new("subtotal_sum", "participants", "Subtotals must add up to the original total."));
+        }
 
         if (e.Payments.Count == 0) errors.Add(new("required", "payments", "At least one payer is required."));
         var payers = new HashSet<Guid>();

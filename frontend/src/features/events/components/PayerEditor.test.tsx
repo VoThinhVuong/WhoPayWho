@@ -37,7 +37,7 @@ it('lets an excluded payer split the cost and assigns remaining cents without du
   const user = userEvent.setup()
   render(<Fixture />)
   expect(screen.getByLabelText('Paid by')).toHaveValue('7')
-  await user.type(screen.getByLabelText(/Total/), '10.23')
+  await user.type(screen.getByLabelText(/Final total/), '10.23')
   await user.click(screen.getByText('Multiple payers'))
   expect(within(screen.getByLabelText('Paid by 2')).queryByText('You')).toBeNull()
   await user.type(screen.getByLabelText('Payment by You'), '6.94')

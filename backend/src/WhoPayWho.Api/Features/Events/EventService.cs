@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using WhoPayWho.Api.Data;
 using WhoPayWho.Api.Data.Entities;
@@ -15,7 +16,9 @@ public sealed class EventService(AppDbContext db) : IEventService
     {
         var group = await LoadGroup(groupId, ct);
         if (group is null) return null;
-        return new(Breakdown(group, Validate(group, request)));
+        var saved = request.EditingId is Guid id
+            ? await db.Events.SingleOrDefaultAsync(e => e.GroupId == groupId && e.Id == id, ct) : null;
+        return new(Breakdown(group, Validate(group, request, saved)));
     }
 
     private static IReadOnlyList<EventPreviewMember> Breakdown(GroupRow group, Event e)
@@ -48,7 +51,7 @@ public sealed class EventService(AppDbContext db) : IEventService
         if (row is null) return null;
         var group = await LoadGroup(groupId, ct);
         if (group is null) return null;
-        var e = Validate(group, request);
+        var e = Validate(group, request, row);
 
         // The group write filter holds the group lock and transaction across all four writes.
         // Remove old inputs before reusing their (event, membership) keys.
@@ -70,7 +73,7 @@ public sealed class EventService(AppDbContext db) : IEventService
         return Response(row);
     }
 
-    private static Event Validate(GroupRow group, CreateEventRequest request)
+    private static Event Validate(GroupRow group, CreateEventRequest request, EventRow? saved = null)
     {
         static EventValidationException Invalid(string code, string path, string message,
             Guid? member = null, int? index = null) => new([new(code, path, message, member, index)]);
@@ -84,6 +87,7 @@ public sealed class EventService(AppDbContext db) : IEventService
 
         if (request.Date == default) throw Invalid("required", "date", "Date is required.");
         CheckSize(request.Total, "total");
+        if (request.OriginalTotal is decimal original) CheckSize(original, "originalTotal");
         if (request.Payments is null) throw Invalid("invalid_array", "payments", "Payments must be an array.");
         foreach (var (index, p) in request.Payments.Index())
         {
@@ -110,8 +114,25 @@ public sealed class EventService(AppDbContext db) : IEventService
         }
 
         var e = new Event(default, request.Title, request.Date, request.Total, request.Split,
-            request.Payments, request.Participants, request.Itemization);
-        var errors = EventValidator.ValidateInputs(group.Memberships.Select(m => new Member(m.Id, m.Name)).ToList(), e, group.Currency);
+            request.Payments, request.Participants, request.Itemization, request.OriginalTotal);
+        var members = group.Memberships.Select(m => new Member(m.Id, m.Name)).ToList();
+        var previous = saved?.Conversion()?.Rate;
+        if (previous != null && request.Rate == null)
+            throw new ConflictException("Keep the saved currency when editing this event.", "rate_changed");
+        if (request.Rate is { } rate)
+        {
+            var expected = previous ?? CurrencyEndpoints.Read(group.ExchangeRates)?.SingleOrDefault(r => r.Code == rate.Code);
+            if (group.Currency != Currency.VND || expected != rate)
+                throw new ConflictException("Exchange rate changed. Review the current rate.", "rate_changed");
+            var sourceErrors = EventValidator.ValidateInputs(members, e, group.Currency, rate.DecimalPlaces);
+            if (sourceErrors.Count > 0) throw new EventValidationException(sourceErrors);
+            e = CurrencyConversion.ToVnd(e, rate);
+            CheckSize(e.Total, "total");
+            if (e.OriginalTotal is decimal converted) CheckSize(converted, "originalTotal");
+            if (e.Itemization is { } convertedBill) CheckSize(convertedBill.Subtotal, "itemization.subtotal");
+            foreach (var p in e.Participants) CheckSize(p.Value, "participants");
+        }
+        var errors = EventValidator.ValidateInputs(members, e, group.Currency);
         if (errors.Count > 0) throw new EventValidationException(errors);
         return e;
     }
@@ -121,8 +142,9 @@ public sealed class EventService(AppDbContext db) : IEventService
         row.Title = e.Title;
         row.Date = e.Date;
         row.Total = e.Total;
+        row.CurrencyConversion = e.Conversion == null ? null : JsonSerializer.Serialize(e.Conversion);
         row.Split = e.Split;
-        row.Subtotal = e.Itemization?.Subtotal;
+        row.Subtotal = e.Itemization?.Subtotal ?? e.OriginalTotal;
         row.Payments = [.. e.Payments.Select(p => new EventPaymentRow { MembershipId = p.MemberId, Amount = p.Amount })];
         row.Participants = [.. e.Participants.Select(p => new EventParticipantRow
             { MembershipId = p.MemberId, Value = p.Value, CoveredById = p.CoveredBy })];
@@ -161,7 +183,7 @@ public sealed class EventService(AppDbContext db) : IEventService
         if (row is null) return null;
         var e = row.ToEvent();
         return new(e.Id, e.Title, e.Date, e.Total, e.Split, e.Payments, e.Participants,
-            e.Itemization, row.IsAccountedFor, Breakdown(group, e), GroupAccess.Revision(group));
+            e.Itemization, row.IsAccountedFor, Breakdown(group, e), GroupAccess.Revision(group), row.Subtotal, e.Conversion);
     }
 
     private async Task<EventRow?> Editable(Guid groupId, Guid id, CancellationToken ct)
@@ -184,15 +206,18 @@ public sealed class EventService(AppDbContext db) : IEventService
     private static EventResponse Response(EventRow row)
     {
         var e = row.ToEvent();
-        return new(e.Id, e.Title, e.Date, e.Total, e.Split, e.Payments, e.Participants, e.Itemization, row.IsAccountedFor);
+        return new(e.Id, e.Title, e.Date, e.Total, e.Split, e.Payments, e.Participants, e.Itemization, row.IsAccountedFor, row.Subtotal, e.Conversion);
     }
 }
 
 internal static class EventMapping
 {
+    public static CurrencyConversion? Conversion(this EventRow row) => row.CurrencyConversion == null
+        ? null : JsonSerializer.Deserialize<CurrencyConversion>(row.CurrencyConversion);
+
     public static Event ToEvent(this EventRow row) => new(row.Id, row.Title, row.Date, row.Total, row.Split,
         [.. row.Payments.OrderBy(p => p.MembershipId).Select(p => new Payment(p.MembershipId, p.Amount))],
         [.. row.Participants.OrderBy(p => p.MembershipId).Select(p => new Participant(p.MembershipId, p.Value, p.CoveredById))],
-        row.Subtotal is decimal subtotal ? new Itemization(subtotal,
-            [.. row.Items.OrderBy(i => i.Id).Select(i => new Item(i.MembershipId, i.Amount, i.Label))]) : null);
+        row.Split == SplitMethod.Itemized && row.Subtotal is decimal subtotal ? new Itemization(subtotal,
+            [.. row.Items.OrderBy(i => i.Id).Select(i => new Item(i.MembershipId, i.Amount, i.Label))]) : null, row.Subtotal, row.Conversion());
 }

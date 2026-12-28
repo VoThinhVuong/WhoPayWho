@@ -1,3 +1,4 @@
+import type { MoneyUnit } from '@/shared/currency'
 import { z } from 'zod'
 import type { UseFormReturn } from 'react-hook-form'
 import type { components } from '@/shared/contracts'
@@ -17,6 +18,7 @@ const fields = z.object({
   selected: z.array(z.string()),
   amounts: z.record(z.string(), z.string()),
   coverage: z.record(z.string(), z.string()),
+  adjusted: z.boolean().optional(),
   subtotal: z.string(),
   items: z.array(
     z.object({ memberIds: z.array(z.string()), amount: z.string(), label: z.string() }),
@@ -27,11 +29,11 @@ export type EditorProps = {
   form: UseFormReturn<EventForm>
   values: EventForm
   members: Member[]
-  currency: string
+  currency: MoneyUnit
   me: string
 }
 
-export function eventSchema(currency: string, members: Member[]) {
+export function eventSchema(currency: MoneyUnit, members: Member[]) {
   const ids = new Set(members.map((m) => m.id))
   return fields.superRefine((f, ctx) => {
     function issue(message: string, ...path: (string | number)[]) {
@@ -78,10 +80,13 @@ export function eventSchema(currency: string, members: Member[]) {
     if (f.split === 'Exact' && sum !== total) issue('exact_sum', 'amounts')
     if (f.split === 'Percentage' && sum !== 10000) issue('percentage_sum', 'amounts')
     if (f.split === 'Proportional' && !sum) issue('proportional_sum', 'amounts')
+    const subtotal = money(f.subtotal)
+    if (!f.refund && (f.adjusted || f.split === 'Itemized')) {
+      if (!subtotal) issue('subtotal', 'subtotal')
+      else if (f.split === 'Proportional' && sum !== subtotal) issue('subtotal_sum', 'amounts')
+    }
     if (f.split === 'Itemized') {
       if (f.refund) issue('itemized_refund', 'split')
-      const subtotal = money(f.subtotal)
-      if (!subtotal) issue('subtotal', 'subtotal')
       let items = 0
       f.items.forEach((item, i) => {
         const n = money(item.amount)

@@ -57,7 +57,9 @@ it('validates coverage, excluded payers, exact cents and full item allocation', 
   ])
   expect(usd.safeParse(f).success).toBe(true)
   expect(usd.safeParse({ ...f, total: '0.31' }).success).toBe(false)
-  expect(usd.safeParse({ ...f, selected: ['1', '2'], coverage: { 1: 2, 2: 1 } }).success).toBe(false)
+  expect(usd.safeParse({ ...f, selected: ['1', '2'], coverage: { 1: 2, 2: 1 } }).success).toBe(
+    false,
+  )
   const items = {
     ...base,
     refund: false,
@@ -121,12 +123,74 @@ it('duplicates inputs without the old date or checked state', () => {
   expect(initialForm('3', [], saved).date).toBe(saved.date)
 })
 it('allows only local event destinations and localizes event errors', () => {
-  for (const tail of ['new', '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000002/edit', '00000000-0000-4000-8000-000000000002/duplicate']) {
+  for (const tail of [
+    'new',
+    '00000000-0000-4000-8000-000000000002',
+    '00000000-0000-4000-8000-000000000002/edit',
+    '00000000-0000-4000-8000-000000000002/duplicate',
+  ]) {
     const path = '/g/00000000-0000-4000-8000-000000000001/events/' + tail
     expect(returnPath(path)).toBe(path)
   }
-  for (const path of ['//host', '/g/00000000-0000-4000-8000-000000000001/events/00000000-0000-4000-8000-000000000002/delete', '/g/00000000-0000-4000-8000-000000000001/events/00000000-0000-4000-8000-000000000002/edit?next=//host'])
+  for (const path of [
+    '//host',
+    '/g/00000000-0000-4000-8000-000000000001/events/00000000-0000-4000-8000-000000000002/delete',
+    '/g/00000000-0000-4000-8000-000000000001/events/00000000-0000-4000-8000-000000000002/edit?next=//host',
+  ])
     expect(returnPath(path)).toBe('/')
   expect(i18n.t('events:percentage_sum', { lng: 'vi' })).toMatch(/Tổng/)
   expect(i18n.t('events:percentage_sum', { lng: 'en' })).toMatch(/Percentages/)
+})
+
+it('keeps the final payment and validates the optional original total', () => {
+  const form = { ...base, refund: false, adjusted: true, subtotal: '120' }
+  const request = eventRequest(schema.parse(form), 'VND')
+  expect(request.originalTotal).toBe('120')
+  expect(request.payments[0].amount).toBe('100')
+  expect(request.itemization).toBeUndefined()
+  expect(eventRequest({ ...form, adjusted: false }, 'VND').originalTotal).toBeUndefined()
+  expect(schema.safeParse({ ...form, subtotal: '0' }).success).toBe(false)
+  const proportional = { ...form, split: 'Proportional', amounts: { 1: '80', 2: '40' } }
+  expect(schema.safeParse(proportional).success).toBe(true)
+  expect(schema.safeParse({ ...proportional, subtotal: '125' }).success).toBe(false)
+})
+
+it('restores foreign source prices for item edits without converting twice', () => {
+  const rate = {
+    code: 'JPY',
+    name: 'Yen',
+    symbol: '¥',
+    quantity: 100,
+    vndRate: 17500,
+    decimalPlaces: 0,
+  }
+  const source = {
+    id: '1',
+    isAccountedFor: false,
+    title: 'Tea',
+    date: '2026-12-26',
+    total: 17500,
+    split: 'Itemized' as const,
+    payments: [{ memberId: '2', amount: 17500 }],
+    participants: [],
+    itemization: { subtotal: 21000, items: [{ memberId: '1', amount: 21000, label: 'Tea' }] },
+    conversion: {
+      rate,
+      total: 100,
+      originalTotal: 120,
+      payments: [{ memberId: '2', amount: 100 }],
+      participants: [],
+      itemization: { subtotal: 120, items: [{ memberId: '1', amount: 120, label: 'Tea' }] },
+    },
+  }
+  const form = initialForm('2', ['1', '2'], source)
+  expect(form.total).toBe('100')
+  expect(form.items[0].amount).toBe('120')
+  expect(eventRequest(form, rate)).toMatchObject({
+    total: '100',
+    originalTotal: '120',
+    rate,
+    itemization: { subtotal: '120' },
+  })
+  expect(parseMinor('1.5', rate)).toBeNull()
 })

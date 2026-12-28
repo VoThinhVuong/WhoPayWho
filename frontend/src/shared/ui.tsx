@@ -81,15 +81,17 @@ export function Button({
   )
 }
 
+import { type MoneyUnit, formatForeign } from './currency'
 const formats = {
   VND: new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }),
   USD: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }),
 }
-export function formatMoney(amount: number | string, currency: string) {
+export function formatMoney(amount: number | string, currency: MoneyUnit) {
+  if (typeof currency !== 'string') return formatForeign(amount, currency)
   const format = currency === 'VND' ? formats.VND : currency === 'USD' ? formats.USD : null
   return format && Number.isFinite(Number(amount)) ? format.format(Number(amount)) : '—'
 }
-export function Money({ amount, currency }: { amount: number | string; currency: string }) {
+export function Money({ amount, currency }: { amount: number | string; currency: MoneyUnit }) {
   return <span className="gp-money">{formatMoney(amount, currency)}</span>
 }
 export function Avatar({ name }: { name: string }) {

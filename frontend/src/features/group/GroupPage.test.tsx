@@ -38,7 +38,11 @@ function mount(creator: boolean, allSettled = false, settlementReturn?: string) 
       { memberId: '5', balance: allSettled ? 0 : -10 },
     ],
   )
-  const fields = { date: '2026-12-25', payments: [{ memberId: '3' }, { memberId: '4' }], total: 100000 }
+  const fields = {
+    date: '2026-12-25',
+    payments: [{ memberId: '3' }, { memberId: '4' }],
+    total: 100000,
+  }
   queryClient.setQueryData(
     [...key, 'events'],
     [
@@ -74,7 +78,7 @@ it('mixes checked and unchecked events by date and ID and distinguishes a person
   )
   expect(screen.getByRole('link', { name: 'Settle up' })).toHaveAttribute('href', '/g/7/settle')
   expect(screen.queryByRole('checkbox')).toBeNull()
-  expect(screen.queryByRole('link', { name: 'Group settings' })).toBeNull()
+  expect(screen.getByRole('link', { name: 'Group settings' })).toBeVisible()
   expect(
     screen
       .getAllByRole('article')

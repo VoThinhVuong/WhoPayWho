@@ -17,7 +17,7 @@ import './dashboard.css'
 
 const formSchema = z.object({
   name: z.string().trim().min(1),
-  currency: z.enum(['VND', 'USD']),
+  currency: z.literal('VND'),
 })
 
 function CreateGroup({ creator, close }: { creator: string; close: () => void }) {
@@ -69,7 +69,6 @@ function CreateGroup({ creator, close }: { creator: string; close: () => void })
             {t('currency')}
             <select {...register('currency')}>
               <option value="VND">VND (₫)</option>
-              <option value="USD">USD ($)</option>
             </select>
           </label>
           <MemberNames editor={editor} />

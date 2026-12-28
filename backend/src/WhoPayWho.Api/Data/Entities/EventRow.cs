@@ -5,6 +5,7 @@ namespace WhoPayWho.Api.Data.Entities;
 public class EventRow
 {
     public Guid Id { get; set; }
+    public string? CurrencyConversion { get; set; }
     public Guid GroupId { get; set; }
     public required string Title { get; set; }
     public DateOnly Date { get; set; }

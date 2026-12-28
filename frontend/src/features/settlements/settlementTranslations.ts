@@ -6,7 +6,7 @@ const labels = {
   current: ['Current', 'Hiện tại'],
   latest: ['Latest saved', 'Lần chốt gần nhất'],
   preview: ['Preview', 'Bản xem trước'],
-  mode: ['Mode', 'Cách tính'],
+  mode: ['Mode', 'Cách chia tiền'],
   Simplified: ['Simplified', 'Rút gọn'],
   Direct: ['Direct', 'Trực tiếp'],
   simplifiedHelp: [
@@ -54,7 +54,7 @@ const labels = {
   finalise: ['Finalise', 'Chốt sổ'],
   confirm: ['Save settlement', 'Lưu lần chốt sổ'],
   confirmTitle: ['Finalise settlement?', 'Chốt sổ nhóm?'],
-  reviewedMode: ['Mode: {{mode}}', 'Cách tính: {{mode}}'],
+  reviewedMode: ['Mode: {{mode}}', 'Cách chia tiền: {{mode}}'],
   replacement: [
     'This replaces the previous saved result, if there is one.',
     'Thao tác này sẽ thay thế kết quả đã lưu trước đó, nếu có.',

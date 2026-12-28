@@ -4,6 +4,7 @@ import { useForm, useWatch } from 'react-hook-form'
 import { beforeEach, expect, it } from 'vitest'
 import i18n from '@/shared/i18n'
 import type { EventForm } from '../eventSchema'
+import { EventBasics } from './EventBasics'
 import { SplitEditor, splitName } from './SplitEditor'
 
 const members = [
@@ -36,7 +37,13 @@ function Fixture({
     },
   })
   const values = useWatch({ control: form.control }) as EventForm
-  return <SplitEditor form={form} values={values} members={people} me="7" currency="VND" />
+  const props = { form, values, members: people, me: '7', currency: 'VND' }
+  return (
+    <>
+      <EventBasics {...props} />
+      <SplitEditor {...props} />
+    </>
+  )
 }
 
 beforeEach(async () => {
@@ -77,7 +84,7 @@ it('allows personal items to cover the whole bill and retain their owners when r
   await user.type(screen.getByLabelText('Original subtotal'), '90')
   await user.click(screen.getByText('Clear all'))
   await user.click(screen.getByText('Add item'))
-  await user.type(screen.getByLabelText('Price per person'), '10')
+  await user.type(screen.getByLabelText('Item price'), '10')
   expect(screen.getByText('Shared remainder')).toHaveTextContent('80 ₫')
   const first = within(screen.getByRole('group', { name: 'Item 1' }))
   await user.click(first.getByText('Invert selection'))
@@ -92,7 +99,7 @@ it('allows personal items to cover the whole bill and retain their owners when r
   await user.click(second.getByLabelText('You'))
   await user.click(second.getByLabelText('An'))
   await user.type(second.getByLabelText('Label (optional)'), 'Cake')
-  await user.type(second.getByLabelText('Price per person'), '90')
+  await user.type(second.getByLabelText('Item price'), '90')
   expect(screen.getByText('Over by')).toHaveTextContent('10 ₫')
   await user.click(screen.getByLabelText('Remove item 1'))
   expect(within(screen.getByRole('group', { name: 'Item 1' })).getByLabelText('An')).toBeChecked()
@@ -124,4 +131,16 @@ it('explains itemized refund restrictions in Vietnamese', async () => {
   expect(splitName('Equal')).toBe('Chia đều')
   expect(screen.getByRole('option', { name: 'Theo từng món' })).toBeDisabled()
   expect(screen.getByText('Không thể chia khoản hoàn tiền theo từng món.')).toBeVisible()
+})
+
+it('shows the adjustment and keeps amounts when switching to proportional', async () => {
+  const user = userEvent.setup()
+  render(<Fixture />)
+  await user.click(screen.getByLabelText('Add discount or extra charges'))
+  await user.type(screen.getByLabelText('Original subtotal'), '125')
+  expect(screen.getByText(/Discount .*20%/)).toBeVisible()
+  await user.selectOptions(screen.getByLabelText('Split method'), 'Exact')
+  await user.type(screen.getByLabelText(/Amount for You/i), '75')
+  await user.click(screen.getByText(/Switch to Proportional/))
+  expect(screen.getByLabelText('Original subtotal for You')).toHaveDisplayValue(/75/)
 })

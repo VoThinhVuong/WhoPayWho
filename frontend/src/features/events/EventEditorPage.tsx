@@ -1,3 +1,4 @@
+import { rateLabel, placesFor, type Rate } from '@/shared/currency'
 import { useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useMutation } from '@tanstack/react-query'
@@ -63,6 +64,7 @@ export default function EventEditorPage({ mode }: { mode: Mode }) {
         members={people.data.map((m) => ({ id: String(m.id), name: m.name }))}
         me={String(group.data.myMembershipId)}
         currency={group.data.currency}
+        rates={group.data.exchangeRates ?? []}
       />
     </div>
   )
@@ -77,8 +79,19 @@ type Props = {
   members: Member[]
   me: string
   currency: string
+  rates: Rate[]
 }
-function Editor({ group, mode, source, sourceMissing, blocked, members, me, currency }: Props) {
+function Editor({
+  group,
+  mode,
+  source,
+  sourceMissing,
+  blocked,
+  members,
+  me,
+  currency: base,
+  rates,
+}: Props) {
   const { t } = useTranslation('events')
   const navigate = useNavigate()
   const back = '/g/' + group
@@ -100,6 +113,8 @@ function Editor({ group, mode, source, sourceMissing, blocked, members, me, curr
       source.payments,
       source.participants,
       source.split,
+      source.conversion,
+      source.originalTotal,
       source.itemization,
       source.isAccountedFor,
     ],
@@ -108,11 +123,19 @@ function Editor({ group, mode, source, sourceMissing, blocked, members, me, curr
   const sourceChanged = reviewed !== fingerprint
   useUpdateBlocker(form.formState.isDirty)
   const values = useWatch({ control: form.control }) as EventForm
+  const historical = mode === 'edit' ? source?.conversion?.rate : null
+  const [rate, setRate] = useState<Rate | undefined>(() => {
+    const original = source?.conversion?.rate
+    return historical ?? rates.find((r) => r.code === original?.code) ?? original
+  })
+  const latest = rates.find((r) => r.code === rate?.code)
+  const changed = !!rate && !historical && JSON.stringify(latest) !== JSON.stringify(rate)
+  const currency = rate ?? base
   const props = { form, values, members, me, currency }
   const parsed = eventSchema(currency, members).safeParse(values)
   const body =
-    parsed.success && !blocked && !sourceChanged && allowed
-      ? eventRequest(parsed.data, currency)
+    parsed.success && !changed && !blocked && !sourceChanged && allowed
+      ? { ...eventRequest(parsed.data, currency), ...(historical ? { editingId: source?.id } : {}) }
       : undefined
   const preview = useEventPreview(group, body)
   const submitting = useRef(false)
@@ -139,7 +162,11 @@ function Editor({ group, mode, source, sourceMissing, blocked, members, me, curr
   function message(code: string, who?: string) {
     return (
       (who ? who + ' · ' : '') +
-      t(code, { currency, places: currency === 'VND' ? 0 : 2, defaultValue: errorMessage(error) })
+      t(code, {
+        currency: rate?.code ?? base,
+        places: placesFor(currency),
+        defaultValue: errorMessage(error),
+      })
     )
   }
   const errors =
@@ -179,6 +206,55 @@ function Editor({ group, mode, source, sourceMissing, blocked, members, me, curr
       }}
     >
       <fieldset className="event-fields" disabled={save.isPending}>
+        {(rate || rates.length > 0) && (
+          <section className="event-card ev-basics">
+            <label>
+              {t('expenseCurrency')}
+              <select
+                disabled={!!historical}
+                value={rate?.code ?? base}
+                onChange={(e) => {
+                  setRate(rates.find((r) => r.code === e.target.value))
+                  save.reset()
+                }}
+              >
+                <option value={base}>{base}</option>
+                {(historical ? [historical] : rates).map((r) => (
+                  <option key={r.code} value={r.code}>
+                    {r.code} · {r.name}
+                  </option>
+                ))}
+                {changed && !latest && rate && (
+                  <option value={rate.code} disabled>
+                    {rate.code}
+                  </option>
+                )}
+              </select>
+            </label>
+            {rate && <strong>{rateLabel(rate)}</strong>}
+            {changed && (
+              <p role="alert">
+                {t('rateChanged')}{' '}
+                {latest && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setRate(latest)
+                      save.reset()
+                    }}
+                  >
+                    {t('acceptRate')} · {rateLabel(latest)}
+                  </Button>
+                )}
+              </p>
+            )}
+            {error instanceof ApiError && error.code === 'rate_changed' && (
+              <Button variant="secondary" onClick={() => void refreshGroups()}>
+                {t('refreshRates')}
+              </Button>
+            )}
+          </section>
+        )}
         <EventBasics {...props} />
         <PayerEditor {...props} />
         <div className="event-card">
@@ -229,7 +305,7 @@ function Editor({ group, mode, source, sourceMissing, blocked, members, me, curr
             event={body}
             rows={preview.data.members}
             members={members.map((m) => (m.id === me ? { ...m, name: t('shell:you') } : m))}
-            currency={currency}
+            currency={base}
           />
         )}
       </aside>
